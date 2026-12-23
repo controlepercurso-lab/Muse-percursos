@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PJ Rotas — Supervisão</title>
+<meta name="theme-color" content="#0b2a5b">
+<meta name="description" content="PJ Rotas — controle de rota de supervisores de segurança: postos, rota do dia, semana e check-in por GPS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23ffc400'/%3E%3Ctext x='50' y='68' font-size='46' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%230b2a5b'%3EPJ%3C/text%3E%3C/svg%3E">
+<style>
+:root{--azul:#0b2a5b;--azul2:#1450a0;--amarelo:#ffc400;--bg:#eef2f8;--card:#fff;--txt:#16233a;--mut:#5b6b84;--line:#d8e1ee;--ok:#178a4c;--warn:#d97706;--bad:#d92d20;--chip:#e8effa;--shadow:0 4px 18px rgba(11,42,91,.10)}
+html[data-tema="escuro"]{--bg:#0c1424;--card:#16233a;--txt:#eef2f8;--mut:#a7b6cc;--line:#2a3c5c;--chip:#1e3157;--shadow:0 4px 18px rgba(0,0,0,.4)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+button{font:inherit;cursor:pointer}input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt)}
+label{font-size:.82rem;font-weight:600;color:var(--mut);display:block;margin:10px 0 4px}
+.top{background:linear-gradient(120deg,var(--azul),var(--azul2));color:#fff;padding:12px 14px;position:sticky;top:0;z-index:20}
+.toprow{display:flex;align-items:center;gap:10px;max-width:1100px;margin:auto}
+.logo{width:44px;height:44px;border-radius:12px;background:var(--amarelo);color:var(--azul);display:grid;place-items:center;font-weight:900;font-size:1.25rem;flex:none}
+.top h1{font-size:1.15rem;margin:0}.top small{opacity:.85}
+.spacer{flex:1}.iconbtn{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700}
+.nav{display:flex;gap:6px;overflow-x:auto;max-width:1100px;margin:10px auto 0;padding-bottom:2px}
+.nav button{flex:none;border:0;border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+.nav button.on{background:var(--amarelo);color:var(--azul)}
+main{max-width:1100px;margin:auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 8px;font-size:1.05rem}.card h3{margin:14px 0 6px;font-size:.95rem}
+.mut{color:var(--mut);font-size:.88rem}.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.kpi{font-size:1.7rem;font-weight:900}.kpilab{color:var(--mut);font-size:.8rem;font-weight:700;text-transform:uppercase}
+.btn{background:var(--azul2);color:#fff;border:0;border-radius:11px;padding:12px 16px;font-weight:800}
+.btn.am{background:var(--amarelo);color:var(--azul)}.btn.ghost{background:var(--chip);color:var(--txt)}.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}.btn.sm{padding:8px 11px;font-size:.88rem}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:13px;margin-bottom:8px;background:var(--card);width:100%;text-align:left;color:var(--txt)}
+.row .grow{flex:1;min-width:0}.row b{display:block}.row small{color:var(--mut);display:block}
+.num{width:34px;height:34px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font-weight:900;flex:none}
+.num.done{background:var(--ok)}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:800;background:var(--chip)}
+.badge.ok{background:#dcf5e6;color:#0d6b38}.badge.warn{background:#fdeeda;color:#9a5b00}.badge.bad{background:#fde3e0;color:#a11}.badge.am{background:#fff3c4;color:#7a5b00}
+html[data-tema="escuro"] .badge.ok{background:#123c27;color:#7fe3ab}html[data-tema="escuro"] .badge.warn{background:#45300e;color:#ffc46b}html[data-tema="escuro"] .badge.bad{background:#4a1712;color:#ff9d94}
+.progress{height:12px;background:var(--chip);border-radius:999px;overflow:hidden}.progress i{display:block;height:100%;background:var(--ok);border-radius:999px}
+.err{background:#fde3e0;color:#a11;border-radius:10px;padding:10px;margin-top:10px;font-weight:600;display:none}
+html[data-tema="escuro"] .err{background:#4a1712;color:#ff9d94}
+details{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;background:var(--card)}
+summary{font-weight:800;cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(4,12,28,.55);display:none;place-items:center;z-index:50;padding:14px}
+.modal.on{display:grid}.sheet{background:var(--card);border-radius:18px;padding:18px;max-width:560px;width:100%;max-height:92vh;overflow:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--azul);color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;display:none;z-index:60;max-width:92vw;text-align:center}
+.login{max-width:420px;margin:6vh auto;padding:14px}
+.biglogo{width:76px;height:76px;border-radius:20px;background:var(--amarelo);color:var(--azul);display:grid;place-items:center;font-weight:900;font-size:2rem;margin:0 auto 10px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.thumb{width:84px;height:84px;object-fit:cover;border-radius:12px}
+@media(max-width:640px){.top h1{font-size:1rem}main{padding:10px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const VERSAO="v1.0.2", KEY="pj_rotas_v1", TEMA_KEY="pj_rotas_tema";
+function temLocalizacao(p){return !!p&&typeof p.lat==="number"&&typeof p.lng==="number"&&isFinite(p.lat)&&isFinite(p.lng)}
+function haversineKm(a,b){const R=6371,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180,la1=a.lat*Math.PI/180,la2=b.lat*Math.PI/180;const h=Math.sin(dLa/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function coordsOk(lat,lng){return isFinite(lat)&&isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180&&!(lat===0&&lng===0)?{lat,lng}:null}
+function parseCoords(txt){
+  if(!txt)return null;txt=String(txt).trim();
+  // Coordenadas dentro de link longo do Google Maps
+  let m=txt.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)
+      ||txt.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+      ||txt.match(/[?&](?:q|query|ll|center|destination|daddr)=(-?\d+(?:\.\d+)?)(?:,|%2C)(-?\d+(?:\.\d+)?)/i);
+  if(m)return coordsOk(parseFloat(m[1]),parseFloat(m[2]));
+  // Graus, minutos e segundos: 22°22'19"S 46°56'49"W (aceita O = Oeste)
+  const dms=[...txt.matchAll(/(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:[.,]\d+)?)?\s*(?:["″])?\s*([NSEWOL])?/gi)];
+  if(dms.length>=2){
+    const conv=a=>{let v=+a[1]+(+a[2])/60+(parseFloat(String(a[3]||"0").replace(",",".")))/3600;
+      if(a[4]&&/[SWO]/i.test(a[4]))v=-v;return v};
+    return coordsOk(conv(dms[0]),conv(dms[1]));
+  }
+  // Decimal com hemisfério: 22.3719° S, 46.9469° W
+  m=txt.match(/(\d{1,3}(?:[.,]\d+)?)\s*[°º]?\s*([NS])\b[^0-9-]*(\d{1,3}(?:[.,]\d+)?)\s*[°º]?\s*([EWO])\b/i);
+  if(m){let lat=parseFloat(m[1].replace(",",".")),lng=parseFloat(m[3].replace(",","."));
+    if(/S/i.test(m[2]))lat=-lat;if(/[WO]/i.test(m[4]))lng=-lng;return coordsOk(lat,lng)}
+  // Par decimal (ponto ou vírgula decimal, com/sem espaço, ; ou espaço, parênteses, rótulos lat/lng)
+  const linhas=txt.split(/\n/).map(x=>x.trim()).filter(Boolean);
+  for(const linha of (linhas.length?linhas:[txt])){
+    m=linha.match(/^\(?\s*(?:lat(?:itude)?\s*[:=]?\s*)?(-?\d{1,3}(?:[.,]\d+)?)\s*[°º]?\s*(?:[,;]\s*|\s+)(?:(?:lng|lon|long(?:itude)?)\s*[:=]?\s*)?(-?\d{1,3}(?:[.,]\d+)?)\s*[°º]?\s*\)?$/i);
+    if(m){const c=coordsOk(parseFloat(m[1].replace(",",".")),parseFloat(m[2].replace(",",".")));if(c)return c}
+  }
+  return null;
+}
+function extrairEndereco(txt){
+  const linhas=String(txt||"").replace(/https?:\/\/\S+/gi," ").split(/\n/).map(x=>x.replace(/\s+/g," ").trim()).filter(x=>x.length>3);
+  if(!linhas.length)return"";
+  const nota=l=>{let n=0;
+    if(/\b(rua|av\.?|avenida|rodovia|estrada|alameda|travessa|praça|praca|largo|via)\b/i.test(l))n+=3;
+    if(/\d{5}-?\d{3}\b/.test(l))n+=3;              // CEP
+    if(/,\s*\d+\b/.test(l))n+=2;                    // número
+    if(/\b[A-Z]{2}\b/.test(l))n+=1;                 // UF
+    if(l.includes(","))n+=1;
+    return n};
+  return linhas.sort((a,b)=>nota(b)-nota(a))[0];
+}
+function classifyLocationInput(txt){
+  const bruto=String(txt||"").trim();
+  if(!bruto)return{tipo:"vazio"};
+  const urlM=bruto.match(/https?:\/\/[^\s]+/i);
+  if(urlM){
+    const url=urlM[0].replace(/[).,;]+$/,"");
+    const c=parseCoords(url);
+    if(c)return{tipo:"link",url,coords:c};
+    const endereco=extrairEndereco(bruto);
+    if(/(?:maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(url))return{tipo:"link-curto",url,endereco};
+    if(/google\.[a-z.]+\/maps|maps\.google\./i.test(url)){
+      let lugar="";const pm=url.match(/\/place\/([^/@]+)/);
+      if(pm){try{lugar=decodeURIComponent(pm[1].replace(/\+/g," "))}catch(e){lugar=pm[1]}}
+      return{tipo:"link-sem-coords",url,endereco:endereco||lugar};
+    }
+    return{tipo:"link-outro",url,endereco};
+  }
+  const c=parseCoords(bruto);
+  if(c)return{tipo:"coordenada",coords:c};
+  if(/[a-zà-ÿ]/i.test(bruto)&&(/\d/.test(bruto)||/\b(rua|av\.?|avenida|rodovia|estrada|alameda|travessa|praça|praca)\b/i.test(bruto)))
+    return{tipo:"endereco",endereco:extrairEndereco(bruto)||bruto};
+  return{tipo:"invalido"};
+}
+/* Busca de endereço em cascata: o mapa aberto nem sempre tem o número exato,
+   então tenta do mais preciso ao mais genérico e rotula a precisão. */
+function montarConsultasEndereco(q){
+  const bruto=String(q||"").replace(/\s+/g," ").trim();
+  if(!bruto)return[];
+  const cepM=bruto.match(/\b(\d{5})-?(\d{3})\b/);
+  const cep=cepM?cepM[1]+"-"+cepM[2]:null;
+  const semCep=bruto.replace(/\b\d{5}-?\d{3}\b/,"").replace(/[\s,;-]+$/,"").replace(/,\s*,/g,",").trim();
+  const partes=semCep.split(",").map(x=>x.trim()).filter(Boolean);
+  let cidade="",idxCidade=-1;
+  for(let i=partes.length-1;i>=0;i--){if(/-\s*[A-Z]{2}$/.test(partes[i])){cidade=partes[i];idxCidade=i;break}}
+  if(!cidade&&partes.length>=3){cidade=partes[partes.length-1];idxCidade=partes.length-1}
+  let ruaNum=partes[0]||"";
+  const numM=(partes[1]||"").match(/^(\d+[A-Za-z]?)\b/); // formato "Av. X, 1420 - Bairro, Cidade"
+  if(numM&&!/\d/.test(ruaNum))ruaNum=ruaNum+", "+numM[1];
+  const rua=(partes[0]||"").replace(/\s+\d+[A-Za-z]?(?:\s*[-/].*)?$/,"").trim()||partes[0]||"";
+  const consultas=[],vistos=new Set();
+  const add=(consulta,nivel)=>{const c=String(consulta||"").replace(/\s+/g," ").trim();
+    if(c.length>2&&!vistos.has(c.toLowerCase())){vistos.add(c.toLowerCase());consultas.push({consulta:c,nivel})}};
+  add(bruto,"completo");
+  if(cep)add(semCep,"sem CEP");
+  if(cidade&&ruaNum)add(ruaNum+", "+cidade,"rua + número + cidade");
+  if(cidade&&rua)add(rua+", "+cidade,"rua + cidade");
+  if(cep)add(cep,"só CEP");
+  if(cidade)add(cidade,"cidade");
+  return consultas;
+}
+function precisaoResultado(r){
+  const a=(r&&r.address)||{},tipo=(r&&(r.addresstype||r.type))||"";
+  if(a.house_number||tipo==="house"||tipo==="building")return{nivel:"numero",rotulo:"número exato",exata:true};
+  if(a.road||["road","highway","residential","avenue","street"].includes(tipo))return{nivel:"rua",rotulo:"rua (sem o número)",exata:false};
+  if(a.postcode&&!a.road&&!a.suburb&&!a.neighbourhood)return{nivel:"cep",rotulo:"região do CEP",exata:false};
+  if(a.suburb||a.neighbourhood||["suburb","neighbourhood","quarter"].includes(tipo))return{nivel:"bairro",rotulo:"bairro",exata:false};
+  if(a.city||a.town||a.village||a.municipality||["city","town","village","municipality"].includes(tipo))return{nivel:"cidade",rotulo:"cidade",exata:false};
+  return{nivel:"aproximada",rotulo:"aproximada",exata:false};
+}
+async function buscarEmCascata(q,buscarFn,esperaFn){
+  const consultas=montarConsultasEndereco(q);
+  for(let i=0;i<consultas.length;i++){
+    if(i>0&&esperaFn)await esperaFn();
+    const res=await buscarFn(consultas[i].consulta);
+    if(res&&res.length)return{...consultas[i],tentativas:i+1,resultados:res.map(r=>({...r,_precisao:precisaoResultado(r)}))};
+  }
+  return{consulta:bruto0(q),nivel:"nenhuma",tentativas:consultas.length,resultados:[]};
+  function bruto0(x){return String(x||"").trim()}
+}
+function urgencia(p,lastVisit,hoje){
+  const prio={alta:3,media:2,baixa:1}[p.prioridade]||2;
+  let dias=30;if(lastVisit){dias=Math.max(0,Math.floor((hoje-new Date(lastVisit))/864e5))}
+  const ideal=7/Math.max(1,p.freq||1);
+  return dias*2+prio*4+Math.max(0,dias-ideal)*3;
+}
+function ordenarProximidade(postos,start){
+  const rest=[...postos],out=[];let cur=start;
+  while(rest.length){let bi=0,bd=1e18;rest.forEach((p,i)=>{const d=haversineKm(cur,p);if(d<bd){bd=d;bi=i}});
+    const p=rest.splice(bi,1)[0];out.push({posto:p,distTrecho:bd});cur=p;}
+  return out;
+}
+function planejarDia(postos,start,qtd,lastVisits,hoje){
+  hoje=hoje||new Date();const cand=postos.filter(p=>p.ativo!==false&&temLocalizacao(p));
+  if(!cand.length||qtd<1)return[];
+  const scored=cand.map(p=>({p,u:urgencia(p,lastVisits[p.id],hoje)})).sort((a,b)=>b.u-a.u);
+  const sel=[scored[0].p],rest=scored.slice(1);
+  while(sel.length<Math.min(qtd,cand.length)&&rest.length){
+    const last=sel[sel.length-1];let bi=0,bc=1e18;
+    rest.forEach((s,i)=>{const custo=haversineKm(last,s.p)-s.u*0.15;if(custo<bc){bc=custo;bi=i}});
+    sel.push(rest.splice(bi,1)[0].p);
+  }
+  return ordenarProximidade(sel,start);
+}
+function distribuirSemana(postos,start,porDia,lastVisits,segunda){
+  const ativos=postos.filter(p=>p.ativo!==false&&temLocalizacao(p));
+  const needs={},diasDe={};ativos.forEach(p=>{needs[p.id]=Math.min(7,Math.max(1,p.freq||1));diasDe[p.id]=[]});
+  const dias=[];
+  for(let d=0;d<7;d++){
+    const data=new Date(segunda);data.setDate(data.getDate()+d);
+    const gapOk=p=>{const ds=diasDe[p.id];if(!ds.length)return true;const gap=d-ds[ds.length-1];const minGap=(p.freq>=5)?1:(p.freq>=3?2:3);return gap>=minGap};
+    let cand=ativos.filter(p=>needs[p.id]>0&&gapOk(p));
+    if(cand.length<porDia){cand=cand.concat(ativos.filter(p=>needs[p.id]>0&&!cand.includes(p)))}
+    const sel=[];
+    if(cand.length){
+      const scored=cand.map(p=>({p,u:urgencia(p,lastVisits[p.id],data)-diasDe[p.id].length*6})).sort((a,b)=>b.u-a.u);
+      sel.push(scored[0].p);const rest=scored.slice(1);
+      while(sel.length<Math.min(porDia,cand.length)&&rest.length){
+        const last=sel[sel.length-1];let bi=0,bc=1e18;
+        rest.forEach((s,i)=>{const custo=haversineKm(last,s.p)-s.u*0.15;if(custo<bc){bc=custo;bi=i}});
+        sel.push(rest.splice(bi,1)[0].p);
+      }
+    }
+    sel.forEach(p=>{needs[p.id]--;diasDe[p.id].push(d)});
+    const itens=ordenarProximidade(sel,start);
+    dias.push({data:data.toISOString().slice(0,10),itens,totalKm:itens.reduce((s,i)=>s+i.distTrecho,0)});
+  }
+  return dias;
+}
+window.PJRotasCore={haversineKm,parseCoords,classifyLocationInput,extrairEndereco,montarConsultasEndereco,precisaoResultado,buscarEmCascata,temLocalizacao,urgencia,ordenarProximidade,planejarDia,distribuirSemana};
+/* ===== Estado ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const hojeISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmtData=iso=>iso?iso.split("-").reverse().join("/"):"—";
+const fmtKm=km=>km<1?Math.round(km*1000)+" m":km.toFixed(1).replace(".",",")+" km";
+const DIAS=["segunda","terça","quarta","quinta","sexta","sábado","domingo"];
+function segundaDaSemana(iso){const d=new Date(iso+"T12:00:00");const dow=(d.getDay()+6)%7;d.setDate(d.getDate()-dow);return d}
+function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return "h"+h.toString(36)}
+let DB;
+function loadDB(){try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){DB=null}
+  if(!DB||typeof DB!=="object")DB={users:[],postos:[],bases:[],rotas:[],cfg:{raioPadrao:200}};
+  DB.users=DB.users||[];DB.postos=DB.postos||[];DB.bases=DB.bases||[];DB.rotas=DB.rotas||[];DB.cfg=DB.cfg||{raioPadrao:200};}
+function saveDB(){localStorage.setItem(KEY,JSON.stringify(DB))}
+loadDB();
+let sess=null;try{sess=JSON.parse(sessionStorage.getItem("pj_rotas_sess"))}catch(e){}
+let tela="painel", rotaSelData=hojeISO(), semanaOffset=0, minhaPos=null;
+function user(){return DB.users.find(u=>u.id===(sess&&sess.id)&&u.ativo!==false)}
+function assinatura(){const u=user();if(!u)return"";return u.nome+" — "+(u.perfil==="admin"?"Administrador":"Supervisor")+(u.turno?" "+u.turno:"")+" · "+new Date().toLocaleString("pt-BR")}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",3200)}
+function aplicarTema(){const pref=localStorage.getItem(TEMA_KEY)||"auto";const escuro=pref==="escuro"||(pref==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.tema=escuro?"escuro":"claro"}
+aplicarTema();
+function alternarTema(){const atual=document.documentElement.dataset.tema;localStorage.setItem(TEMA_KEY,atual==="escuro"?"claro":"escuro");aplicarTema();render()}
+function lastVisits(){const m={};DB.rotas.forEach(r=>r.itens.forEach(i=>{if(i.checkin){const t=i.checkin.hora;if(!m[i.postoId]||t>m[i.postoId])m[i.postoId]=t}}));return m}
+function postoById(id){return DB.postos.find(p=>p.id===id)}
+function diasSemVisita(p){const lv=lastVisits()[p.id];if(!lv)return null;return Math.floor((Date.now()-new Date(lv))/864e5)}
+function getPos(cb,errCb){
+  if(!navigator.geolocation){errCb&&errCb("Este aparelho/navegador não oferece GPS.");return}
+  navigator.geolocation.getCurrentPosition(pos=>{minhaPos={lat:pos.coords.latitude,lng:pos.coords.longitude,precisao:Math.round(pos.coords.accuracy)};cb(minhaPos)},
+    e=>{errCb&&errCb(e.code===1?"Permissão de localização negada. Libere a localização do navegador para usar o GPS.":"Não consegui pegar o GPS agora. Tente ao ar livre ou cadastre as coordenadas manualmente.")},
+    {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+function mapsPosto(p){return temLocalizacao(p)?"https://www.google.com/maps/dir/?api=1&destination="+p.lat+","+p.lng
+  :"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(((p.endereco||p.nome||"")+"").trim())}
+function wazePosto(p){return temLocalizacao(p)?"https://waze.com/ul?ll="+p.lat+","+p.lng+"&navigate=yes"
+  :"https://waze.com/ul?q="+encodeURIComponent(((p.endereco||p.nome||"")+"").trim())+"&navigate=yes"}
+function seloLocalizacao(p){
+  if(!temLocalizacao(p))return '<span class="badge warn">⚠️ localização pendente</span>';
+  if(p.locPrecisao&&!/exata/.test(p.locPrecisao))return '<span class="badge warn">precisão: '+esc(p.locPrecisao)+'</span>';
+  return "";
+}
+function mapsRota(rota){const pts=rota.itens.map(i=>postoById(i.postoId)).filter(Boolean);if(!pts.length)return"#";
+  const dest=pts[pts.length-1],way=pts.slice(0,-1).map(p=>p.lat+","+p.lng).join("|");
+  return "https://www.google.com/maps/dir/?api=1&origin="+rota.start.lat+","+rota.start.lng+"&destination="+dest.lat+","+dest.lng+(way?"&waypoints="+encodeURIComponent(way):"")}
+/* ===== Login ===== */
+function renderLogin(){
+  const primeiro=!DB.users.length;
+  $("#app").innerHTML=`<div class="login"><div class="card">
+    <div class="biglogo">PJ</div>
+    <h2 style="text-align:center;margin:0">PJ Rotas</h2>
+    <p class="mut" style="text-align:center">Controle de rota de supervisores · ${VERSAO}<br>PJ Tecnologia e Sistemas</p>
+    ${primeiro?`<p class="mut">Primeiro acesso: crie o <b>administrador</b>. Depois ele cadastra os supervisores.</p>
+    <label>Seu nome</label><input id="li_nome" autocomplete="name">
+    <label>Usuário</label><input id="li_user" autocomplete="username">
+    <label>Crie uma senha</label><input id="li_senha" type="password" autocomplete="new-password">
+    <div class="btnrow"><button class="btn am" style="flex:1" onclick="criarAdmin()">Criar administrador e entrar</button></div>`
+    :`<label>Usuário</label><input id="li_user" autocomplete="username">
+    <label>Senha</label><input id="li_senha" type="password" autocomplete="current-password">
+    <div class="btnrow"><button class="btn am" style="flex:1" onclick="entrar()">Entrar</button></div>`}
+    <div class="err" id="li_err"></div>
+    <div class="btnrow"><button class="btn ghost sm" onclick="alternarTema()">🌙/☀️ Tema dia/noite</button></div>
+  </div></div>`;
+}
+function erroLogin(m){const e=$("#li_err");e.textContent=m;e.style.display="block"}
+function criarAdmin(){
+  const nome=$("#li_nome").value.trim(),usuario=$("#li_user").value.trim().toLowerCase(),senha=$("#li_senha").value;
+  if(!nome||!usuario||senha.length<4)return erroLogin("Preencha nome, usuário e uma senha com pelo menos 4 caracteres.");
+  const u={id:uid(),nome,usuario,senha:hash(senha),perfil:"admin",turno:"",ativo:true};
+  DB.users.push(u);saveDB();sess={id:u.id};sessionStorage.setItem("pj_rotas_sess",JSON.stringify(sess));tela="painel";render();toast("Bem-vindo, "+nome+"!");
+}
+function entrar(){
+  const usuario=$("#li_user").value.trim().toLowerCase(),senha=$("#li_senha").value;
+  const u=DB.users.find(x=>x.usuario===usuario&&x.senha===hash(senha));
+  if(!u)return erroLogin("Usuário ou senha incorretos.");
+  if(u.ativo===false)return erroLogin("Usuário desativado. Fale com o administrador.");
+  sess={id:u.id};sessionStorage.setItem("pj_rotas_sess",JSON.stringify(sess));tela="painel";render();
+}
+function sair(){sess=null;sessionStorage.removeItem("pj_rotas_sess");render()}
+/* ===== Estrutura ===== */
+const TELAS=[["painel","🏠 Painel"],["rota","🗺️ Rota do dia"],["planejar","🧭 Planejar"],["postos","📍 Postos"],["semana","📅 Semana"],["historico","🕘 Histórico"],["relatorios","📊 Relatórios"],["ajuda","❓ Ajuda"]];
+function render(){
+  if(!user())return renderLogin();
+  const u=user();
+  $("#app").innerHTML=`
+  <header class="top"><div class="toprow">
+    <div class="logo">PJ</div>
+    <div><h1>PJ Rotas <small>${VERSAO}</small></h1><small>${esc(u.nome)} · ${u.perfil==="admin"?"Administrador":"Supervisor"}${u.turno?" · "+esc(u.turno):""}</small></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" onclick="alternarTema()" title="Tema dia/noite">🌙</button>
+    <button class="iconbtn" onclick="abrirMenu()">☰</button>
+  </div>
+  <nav class="nav">${TELAS.map(([id,n])=>`<button class="${tela===id?"on":""}" onclick="ir('${id}')">${n}</button>`).join("")}</nav>
+  </header>
+  <main id="main"></main>`;
+  ({painel:renderPainel,rota:renderRota,planejar:renderPlanejar,postos:renderPostos,semana:renderSemana,historico:renderHistorico,relatorios:renderRelatorios,ajuda:renderAjuda,usuarios:renderUsuarios,config:renderConfig}[tela]||renderPainel)();
+}
+function ir(t){tela=t;render();window.scrollTo(0,0)}
+function abrirMenu(){
+  const u=user();
+  abrirSheet(`<h2>☰ Menu</h2><p class="mut">${esc(u.nome)} · PJ Rotas ${VERSAO}</p>
+  <div class="btnrow" style="flex-direction:column;align-items:stretch">
+    ${u.perfil==="admin"?`<button class="btn ghost" onclick="fecharSheet();ir('usuarios')">👤 Usuários (supervisores)</button>
+    <button class="btn ghost" onclick="fecharSheet();ir('config')">⚙️ Configuração e backup</button>`:""}
+    <button class="btn ghost" onclick="fecharSheet();ir('ajuda')">❓ Ajuda — como funciona</button>
+    <button class="btn bad" onclick="fecharSheet();sair()">Sair</button>
+  </div>`);
+}
+function abrirSheet(html){$("#sheet").innerHTML=html;$("#modal").classList.add("on")}
+function fecharSheet(){$("#modal").classList.remove("on")}
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")fecharSheet()});
+/* ===== Painel ===== */
+function rotaDoDia(data){return DB.rotas.filter(r=>r.data===data).sort((a,b)=>b.criadoEm-a.criadoEm)[0]}
+function renderPainel(){
+  const hoje=hojeISO(),rota=rotaDoDia(hoje);
+  const seg=segundaDaSemana(hoje),fim=new Date(seg);fim.setDate(fim.getDate()+6);
+  const visitasSemana=[];DB.rotas.forEach(r=>r.itens.forEach(i=>{if(i.checkin&&new Date(i.checkin.hora)>=seg&&new Date(i.checkin.hora)<=new Date(fim.getTime()+864e5))visitasSemana.push(i)}));
+  const cobertos=new Set(visitasSemana.map(i=>i.postoId)).size;
+  const lv=lastVisits();
+  const atrasados=DB.postos.filter(p=>p.ativo!==false).map(p=>({p,d:diasSemVisita(p)})).filter(x=>x.d===null||x.d>Math.ceil(7/Math.max(1,x.p.freq||1))).sort((a,b)=>(b.d??999)-(a.d??999));
+  const feitos=rota?rota.itens.filter(i=>i.checkin).length:0;
+  $("#main").innerHTML=`
+  <div class="grid g2">
+    <div class="card"><div class="kpilab">Postos cadastrados</div><div class="kpi">${DB.postos.filter(p=>p.ativo!==false).length}</div></div>
+    <div class="card"><div class="kpilab">Rota de hoje</div><div class="kpi">${rota?feitos+"/"+rota.itens.length:"—"}</div><div class="mut">${rota?"postos visitados":"nenhuma rota planejada"}</div></div>
+    <div class="card"><div class="kpilab">Cobertura da semana</div><div class="kpi">${cobertos}</div><div class="mut">postos visitados desde segunda</div></div>
+    <div class="card"><div class="kpilab">Precisando de visita</div><div class="kpi">${atrasados.length}</div><div class="mut">passou do intervalo ideal</div></div>
+  </div>
+  ${rota?`<div class="card"><h2>🗺️ Rota de hoje — ${esc(rota.supervisorNome)}</h2>
+    <div class="progress"><i style="width:${rota.itens.length?Math.round(feitos/rota.itens.length*100):0}%"></i></div>
+    <p class="mut">${feitos} de ${rota.itens.length} postos · ≈ ${fmtKm(rota.totalKm)} estimados (linha reta)</p>
+    <div class="btnrow"><button class="btn am" onclick="ir('rota')">Abrir rota do dia</button>
+    <a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="${mapsRota(rota)}">🧭 Rota no Google Maps</a></div></div>`
+  :`<div class="card"><h2>🗺️ Nenhuma rota para hoje</h2><p class="mut">Planeje a rota do dia ou distribua os postos pela semana inteira — o sistema escolhe por proximidade, prioridade e tempo sem visita.</p>
+    <div class="btnrow"><button class="btn am" onclick="ir('planejar')">🧭 Planejar rota</button></div></div>`}
+  ${DB.postos.filter(p=>p.ativo!==false&&!temLocalizacao(p)).length?`<div class="card"><h2>⚠️ Localização pendente (${DB.postos.filter(p=>p.ativo!==false&&!temLocalizacao(p)).length})</h2>
+    <p class="mut">Estes postos estão fora das rotas até completar a localização (GPS no posto ou busca de endereço).</p>
+    ${DB.postos.filter(p=>p.ativo!==false&&!temLocalizacao(p)).map(p=>`<button class="row" onclick="formPosto('${p.id}')"><span class="grow"><b>${esc(p.nome)}</b><small>${esc(p.cliente||"")} ${esc(p.endereco||"")}</small></span><span class="badge warn">completar</span></button>`).join("")}</div>`:""}
+  ${atrasados.length?`<div class="card"><h2>⚠️ Postos precisando de visita</h2>
+    ${atrasados.slice(0,8).map(({p,d})=>`<button class="row" onclick="abrirPosto('${p.id}')"><span class="grow"><b>${esc(p.nome)}</b><small>${esc(p.cliente||"")} ${esc(p.endereco||"")}</small></span>
+      <span class="badge ${d===null||d>=7?"bad":"warn"}">${d===null?"nunca visitado":d+" dia(s) sem visita"}</span></button>`).join("")}</div>`:""}
+  ${!DB.postos.length?`<div class="card"><h2>Primeiros passos</h2><p class="mut">1) Cadastre os postos com a localização (botão “Usar minha localização” no posto, ou cole as coordenadas).<br>2) Em <b>Planejar</b>, gere a rota do dia ou a semana toda.<br>3) Na rua, abra a <b>Rota do dia</b> e faça check-in em cada posto.</p>
+    <div class="btnrow"><button class="btn am" onclick="ir('postos')">📍 Cadastrar postos</button>
+    <button class="btn ghost" onclick="carregarDemo()">Ver demonstração fictícia</button></div></div>`:""}`;
+}
+/* ===== Rota do dia ===== */
+function renderRota(){
+  const rotasDia=DB.rotas.filter(r=>r.data===rotaSelData).sort((a,b)=>b.criadoEm-a.criadoEm);
+  const rota=rotasDia[0];
+  let html=`<div class="card"><h2>🗺️ Rota do dia</h2>
+    <label>Data</label><input type="date" value="${rotaSelData}" onchange="rotaSelData=this.value;render()">
+    ${rotasDia.length>1?`<p class="mut">${rotasDia.length} rotas nesta data — mostrando a mais recente (${esc(rota.supervisorNome)}).</p>`:""}</div>`;
+  if(!rota){html+=`<div class="card"><p class="mut">Nenhuma rota planejada para ${fmtData(rotaSelData)}.</p>
+    <div class="btnrow"><button class="btn am" onclick="ir('planejar')">🧭 Planejar esta rota</button></div></div>`;$("#main").innerHTML=html;return}
+  const feitos=rota.itens.filter(i=>i.checkin).length;
+  html+=`<div class="card"><h2>${esc(rota.supervisorNome)} · partida: ${esc(rota.start.nome)}</h2>
+    <div class="progress"><i style="width:${rota.itens.length?Math.round(feitos/rota.itens.length*100):0}%"></i></div>
+    <p class="mut">${feitos}/${rota.itens.length} visitados · ≈ ${fmtKm(rota.totalKm)} no total (estimativa em linha reta — a rua pode ser mais longa)</p>
+    <div class="btnrow"><a class="btn am" style="text-decoration:none" target="_blank" rel="noopener" href="${mapsRota(rota)}">🧭 Rota completa no Google Maps</a>
+    <button class="btn ghost" onclick="resumoWhatsApp('${rota.id}')">💬 Resumo WhatsApp</button>
+    ${user().perfil==="admin"?`<button class="btn bad sm" onclick="excluirRota('${rota.id}')">Excluir rota</button>`:""}</div></div>
+  <div class="card"><h2>Ordem de visita</h2>`;
+  rota.itens.forEach((i,idx)=>{const p=postoById(i.postoId);if(!p)return;
+    html+=`<div class="row"><span class="num ${i.checkin?"done":""}">${i.checkin?"✓":idx+1}</span>
+      <span class="grow"><b>${esc(p.nome)}</b><small>${esc(p.cliente||"")} ${esc(p.endereco||"")}</small>
+      <small>trecho ≈ ${fmtKm(i.distTrecho)}${i.checkin?" · check-in "+new Date(i.checkin.hora).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · "+(i.checkin.semGps?"sem GPS":(i.checkin.dentro?"✅ dentro do raio ("+Math.round(i.checkin.distM)+" m)":"⚠️ fora do raio ("+fmtKm(i.checkin.distM/1000)+")")):""}</small></span>
+      <span style="display:flex;flex-direction:column;gap:6px">
+        <a class="btn ghost sm" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="${mapsPosto(p)}">Maps</a>
+        <a class="btn ghost sm" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="${wazePosto(p)}">Waze</a>
+        ${i.checkin?`<button class="btn ghost sm" onclick="verCheckin('${rota.id}',${idx})">Detalhe</button>`
+        :`<button class="btn ok sm" onclick="abrirCheckin('${rota.id}',${idx})">📍 Check-in</button>`}
+      </span></div>`});
+  html+=`</div>`;
+  $("#main").innerHTML=html;
+}
+function excluirRota(id){if(!confirm("Excluir esta rota e seus check-ins?"))return;DB.rotas=DB.rotas.filter(r=>r.id!==id);saveDB();render();toast("Rota excluída.")}
+let checkinFoto=null;
+function abrirCheckin(rotaId,idx){
+  const rota=DB.rotas.find(r=>r.id===rotaId),p=postoById(rota.itens[idx].postoId);checkinFoto=null;
+  abrirSheet(`<h2>📍 Check-in — ${esc(p.nome)}</h2>
+    <p class="mut">${esc(p.cliente||"")} ${esc(p.endereco||"")}<br>Raio aceito: ${p.raio||DB.cfg.raioPadrao} m do posto.</p>
+    <div id="ck_status" class="mut">Pegando seu GPS…</div>
+    <label>Observação (opcional)</label><textarea id="ck_obs" rows="2" placeholder="Ex.: tudo normal, falei com o vigilante"></textarea>
+    <label>Foto da situação (opcional)</label>
+    <input type="file" accept="image/*" capture="environment" onchange="lerFoto(this)">
+    <div id="ck_foto"></div>
+    <div class="err" id="ck_err"></div>
+    <div class="btnrow"><button class="btn ok" style="flex:1" onclick="confirmarCheckin('${rotaId}',${idx},false)">Confirmar check-in</button>
+    <button class="btn ghost" onclick="confirmarCheckin('${rotaId}',${idx},true)">Sem GPS</button>
+    <button class="btn ghost" onclick="fecharSheet()">Cancelar</button></div>`);
+  if(!temLocalizacao(p)){const el=$("#ck_status");if(el)el.innerHTML="⚠️ Este posto está com <b>localização pendente</b> — o check-in será registrado sem distância. Complete a localização em Postos.";return}
+  getPos(pos=>{const d=haversineKm(pos,p)*1000;const el=$("#ck_status");if(el)el.innerHTML="📡 GPS ok (precisão ±"+pos.precisao+" m) — você está a <b>"+(d<1000?Math.round(d)+" m":fmtKm(d/1000))+"</b> do posto: "+(d<=(p.raio||DB.cfg.raioPadrao)?"✅ dentro do raio":"⚠️ fora do raio")},
+    msg=>{const el=$("#ck_status");if(el)el.innerHTML="⚠️ "+esc(msg)+" Você pode confirmar <b>sem GPS</b> — fica registrado assim."});
+}
+function lerFoto(input){
+  const f=input.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{const max=1100,esc2=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");c.width=img.width*esc2;c.height=img.height*esc2;
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);checkinFoto=c.toDataURL("image/jpeg",.8);
+    $("#ck_foto").innerHTML=`<img class="thumb" src="${checkinFoto}" alt="Foto do check-in">`;URL.revokeObjectURL(img.src)};
+  img.src=URL.createObjectURL(f);
+}
+function confirmarCheckin(rotaId,idx,semGps){
+  const rota=DB.rotas.find(r=>r.id===rotaId),item=rota.itens[idx],p=postoById(item.postoId);
+  const obs=$("#ck_obs").value.trim();
+  const gravar=pos=>{
+    const distM=pos&&temLocalizacao(p)?haversineKm(pos,p)*1000:null;
+    item.checkin={hora:new Date().toISOString(),lat:pos?pos.lat:null,lng:pos?pos.lng:null,precisao:pos?pos.precisao:null,
+      distM,semGps:!pos,dentro:distM!==null?distM<=(p.raio||DB.cfg.raioPadrao):null,obs,foto:checkinFoto,assinatura:assinatura()};
+    saveDB();fecharSheet();render();
+    toast(!pos?"Check-in registrado sem GPS.":item.checkin.dentro===null?"Check-in registrado (posto sem localização, sem distância).":item.checkin.dentro?"✅ Check-in dentro do raio!":"⚠️ Check-in registrado fora do raio.");
+  };
+  if(semGps)return gravar(null);
+  getPos(gravar,msg=>{const e=$("#ck_err");e.textContent=msg+" Use o botão “Sem GPS” se precisar registrar mesmo assim.";e.style.display="block"});
+}
+function verCheckin(rotaId,idx){
+  const rota=DB.rotas.find(r=>r.id===rotaId),i=rota.itens[idx],p=postoById(i.postoId),c=i.checkin;
+  abrirSheet(`<h2>✓ ${esc(p.nome)}</h2>
+    <p class="mut">${esc(p.cliente||"")} ${esc(p.endereco||"")}</p>
+    <p><b>Hora:</b> ${new Date(c.hora).toLocaleString("pt-BR")}<br>
+    <b>GPS:</b> ${c.semGps?"sem GPS":(c.dentro?"✅ dentro do raio":"⚠️ fora do raio")+" · "+Math.round(c.distM)+" m do posto · precisão ±"+c.precisao+" m"}<br>
+    ${c.obs?"<b>Observação:</b> "+esc(c.obs)+"<br>":""}
+    <b>Assinatura:</b> ${esc(c.assinatura)}</p>
+    ${c.foto?`<img src="${c.foto}" style="width:100%;border-radius:12px" alt="Foto do check-in">`:""}
+    <div class="btnrow"><button class="btn ghost" onclick="fecharSheet()">Fechar</button>
+    ${user().perfil==="admin"?`<button class="btn bad" onclick="desfazerCheckin('${rotaId}',${idx})">Desfazer check-in</button>`:""}</div>`);
+}
+function desfazerCheckin(rotaId,idx){const rota=DB.rotas.find(r=>r.id===rotaId);delete rota.itens[idx].checkin;saveDB();fecharSheet();render();toast("Check-in desfeito.")}
+function resumoWhatsApp(rotaId){
+  const rota=DB.rotas.find(r=>r.id===rotaId);
+  const linhas=rota.itens.map((i,idx)=>{const p=postoById(i.postoId);return (i.checkin?"✅":"⬜")+" "+(idx+1)+". "+(p?p.nome:"?")+(i.checkin?" — "+new Date(i.checkin.hora).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+(i.checkin.semGps?" (sem GPS)":i.checkin.dentro?"":" ⚠️ fora do raio"):"")});
+  const txt="🗺️ *Rota "+fmtData(rota.data)+" — "+rota.supervisorNome+"*\n"+linhas.join("\n")+"\n≈ "+fmtKm(rota.totalKm)+" estimados · PJ Rotas";
+  navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Resumo copiado! Cole no WhatsApp."),()=>prompt("Copie o resumo:",txt));
+}
+/* ===== Planejar ===== */
+let planoStart=null;
+function opcoesPartida(){
+  let h=`<option value="gps">📡 Minha localização (GPS)</option>`;
+  DB.bases.forEach(b=>{h+=`<option value="base:${b.id}">🏢 ${esc(b.nome)}</option>`});
+  return h;
+}
+function renderPlanejar(){
+  const sups=DB.users.filter(u=>u.ativo!==false);
+  $("#main").innerHTML=`
+  <div class="card"><h2>🧭 Planejar rota do dia</h2>
+    <p class="mut">O sistema escolhe os postos por <b>tempo sem visita + prioridade + frequência</b> e ordena por <b>proximidade</b> a partir da partida. Distâncias são estimativa em linha reta.</p>
+    <label>Supervisor</label><select id="pl_sup">${sups.map(u=>`<option value="${u.id}" ${u.id===user().id?"selected":""}>${esc(u.nome)}</option>`).join("")}</select>
+    <label>Data</label><input type="date" id="pl_data" value="${hojeISO()}">
+    <label>Ponto de partida</label><select id="pl_partida">${opcoesPartida()}</select>
+    <label>Quantos postos neste dia?</label><input type="number" id="pl_qtd" value="4" min="1" max="30">
+    <div class="err" id="pl_err"></div>
+    <div class="btnrow"><button class="btn am" onclick="gerarRotaDia()">Gerar rota do dia</button></div>
+  </div>
+  <div class="card"><h2>📅 Distribuir a semana toda</h2>
+    <p class="mut">Distribui todos os postos de <b>segunda a domingo</b> respeitando a frequência semanal de cada um: quem precisa de 2 visitas entra em dias espaçados, agrupando postos próximos no mesmo dia. Ex.: quarta uma região, quinta outra.</p>
+    <label>Supervisor</label><select id="ps_sup">${sups.map(u=>`<option value="${u.id}" ${u.id===user().id?"selected":""}>${esc(u.nome)}</option>`).join("")}</select>
+    <label>Semana de (qualquer dia dela)</label><input type="date" id="ps_data" value="${hojeISO()}">
+    <label>Ponto de partida</label><select id="ps_partida">${opcoesPartida()}</select>
+    <label>Postos por dia (máximo)</label><input type="number" id="ps_qtd" value="4" min="1" max="30">
+    <div class="err" id="ps_err"></div>
+    <div class="btnrow"><button class="btn am" onclick="gerarSemana()">Gerar semana completa</button></div>
+    <div id="ps_preview"></div>
+  </div>`;
+}
+function resolverPartida(selId,errId,cb){
+  const v=$(selId).value;
+  if(v.startsWith("base:")){const b=DB.bases.find(x=>x.id===v.slice(5));return cb({nome:b.nome,lat:b.lat,lng:b.lng})}
+  getPos(pos=>cb({nome:"Minha localização",lat:pos.lat,lng:pos.lng}),
+    msg=>{const e=$(errId);e.textContent=msg+" Ou cadastre uma base em Configuração e escolha ela como partida.";e.style.display="block"});
+}
+function salvarRota(data,supId,start,itens){
+  const sup=DB.users.find(u=>u.id===supId);
+  const rota={id:uid(),data,supervisorId:supId,supervisorNome:sup?sup.nome:"",start,
+    itens:itens.map(i=>({postoId:i.posto.id,distTrecho:i.distTrecho})),
+    totalKm:itens.reduce((s,i)=>s+i.distTrecho,0),criadoEm:Date.now(),criadoPor:assinatura()};
+  DB.rotas.push(rota);return rota;
+}
+function avisoPendentes(){const n=DB.postos.filter(p=>p.ativo!==false&&!temLocalizacao(p)).length;
+  return n?" ("+n+" posto(s) com localização pendente ficou(aram) fora da rota)":""}
+function gerarRotaDia(){
+  if(!DB.postos.some(p=>p.ativo!==false&&temLocalizacao(p))){const e=$("#pl_err");e.textContent="Nenhum posto ativo com localização para planejar. Complete a localização de pelo menos um posto (Postos → ⚠️ localização pendente).";e.style.display="block";return}
+  resolverPartida("#pl_partida","#pl_err",start=>{
+    const data=$("#pl_data").value||hojeISO(),qtd=Math.max(1,parseInt($("#pl_qtd").value)||4);
+    const itens=planejarDia(DB.postos,start,qtd,lastVisits(),new Date(data+"T12:00:00"));
+    salvarRota(data,$("#pl_sup").value,start,itens);saveDB();rotaSelData=data;ir("rota");toast("Rota gerada com "+itens.length+" posto(s)."+avisoPendentes());
+  });
+}
+let semanaPreview=null;
+function gerarSemana(){
+  if(!DB.postos.some(p=>p.ativo!==false&&temLocalizacao(p))){const e=$("#ps_err");e.textContent="Nenhum posto ativo com localização para planejar. Complete a localização de pelo menos um posto (Postos → ⚠️ localização pendente).";e.style.display="block";return}
+  resolverPartida("#ps_partida","#ps_err",start=>{
+    const seg=segundaDaSemana($("#ps_data").value||hojeISO());
+    const porDia=Math.max(1,parseInt($("#ps_qtd").value)||4);
+    const dias=distribuirSemana(DB.postos,start,porDia,lastVisits(),seg);
+    semanaPreview={dias,start,supId:$("#ps_sup").value};
+    $("#ps_preview").innerHTML=`<h3>Prévia da semana (confira e salve)</h3>`+dias.map((d,i)=>`
+      <div class="row"><span class="grow"><b>${DIAS[i]} · ${fmtData(d.data)}</b>
+      <small>${d.itens.length?d.itens.map(x=>esc(x.posto.nome)).join(" → "):"sem postos"}${d.itens.length?" · ≈ "+fmtKm(d.totalKm):""}</small></span></div>`).join("")+
+      `<div class="btnrow"><button class="btn ok" onclick="salvarSemana()">Salvar semana</button></div>
+       <p class="mut">Salvar substitui rotas ainda sem check-in dessas datas para este supervisor.${avisoPendentes()?"<br>⚠️"+avisoPendentes():""}</p>`;
+  });
+}
+function salvarSemana(){
+  if(!semanaPreview)return;
+  const {dias,start,supId}=semanaPreview;
+  dias.forEach(d=>{
+    DB.rotas=DB.rotas.filter(r=>!(r.data===d.data&&r.supervisorId===supId&&!r.itens.some(i=>i.checkin)));
+    if(d.itens.length)salvarRota(d.data,supId,start,d.itens);
+  });
+  saveDB();semanaPreview=null;ir("semana");toast("Semana salva!");
+}
+/* ===== Postos ===== */
+function badgePrio(p){return p.prioridade==="alta"?'<span class="badge bad">alta</span>':p.prioridade==="baixa"?'<span class="badge">baixa</span>':'<span class="badge warn">média</span>'}
+function renderPostos(){
+  const lv=lastVisits();
+  $("#main").innerHTML=`<div class="card"><h2>📍 Postos de serviço (${DB.postos.length})</h2>
+    <div class="btnrow"><button class="btn am" onclick="formPosto()">＋ Novo posto</button></div>
+    <label>Buscar</label><input id="po_busca" placeholder="nome, cliente ou endereço" oninput="filtrarPostos(this.value)">
+    <div id="po_lista" style="margin-top:12px"></div></div>`;
+  filtrarPostos("");
+}
+function filtrarPostos(q){
+  q=(q||"").toLowerCase();
+  const lista=DB.postos.filter(p=>!q||(p.nome+" "+(p.cliente||"")+" "+(p.endereco||"")).toLowerCase().includes(q))
+    .sort((a,b)=>a.nome.localeCompare(b.nome));
+  $("#po_lista").innerHTML=lista.length?lista.map(p=>{const d=diasSemVisita(p);return `
+    <button class="row" onclick="abrirPosto('${p.id}')"><span class="grow"><b>${esc(p.nome)} ${p.ativo===false?'<span class="badge">inativo</span>':""} ${seloLocalizacao(p)}</b>
+    <small>${esc(p.cliente||"")} ${esc(p.endereco||"")}</small>
+    <small>${p.freq}x/semana · ${d===null?"nunca visitado":"última visita há "+d+" dia(s)"}</small></span>
+    ${badgePrio(p)}</button>`}).join("")
+  :`<p class="mut">Nenhum posto encontrado. Cadastre o primeiro com o botão acima.</p>`;
+}
+function abrirPosto(id){
+  const p=postoById(id),d=diasSemVisita(p);
+  abrirSheet(`<h2>📍 ${esc(p.nome)}</h2>
+    <p><b>Cliente:</b> ${esc(p.cliente||"—")}<br><b>Endereço:</b> ${esc(p.endereco||"—")}<br>
+    <b>Prioridade:</b> ${esc(p.prioridade)} · <b>Frequência:</b> ${p.freq}x/semana · <b>Raio de check-in:</b> ${p.raio||DB.cfg.raioPadrao} m<br>
+    <b>Coordenadas:</b> ${temLocalizacao(p)?p.lat.toFixed(6)+", "+p.lng.toFixed(6)+(p.locPrecisao?" (precisão: "+esc(p.locPrecisao)+")":""):"⚠️ localização pendente — fora das rotas até completar"}<br>
+    <b>Última visita:</b> ${d===null?"nunca":d+" dia(s) atrás"}${p.obs?"<br><b>Obs.:</b> "+esc(p.obs):""}</p>
+    <div class="btnrow">
+      <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${mapsPosto(p)}">🧭 Google Maps</a>
+      <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${wazePosto(p)}">Waze</a>
+      ${temLocalizacao(p)?"":`<button class="btn am sm" onclick="formPosto('${p.id}')">📍 Completar localização</button>`}
+      <button class="btn sm" onclick="formPosto('${p.id}')">✏️ Editar</button>
+      ${user().perfil==="admin"?`<button class="btn bad sm" onclick="excluirPosto('${p.id}')">Excluir</button>`:""}
+      <button class="btn ghost sm" onclick="fecharSheet()">Fechar</button>
+    </div>`);
+}
+function excluirPosto(id){if(!confirm("Excluir este posto? O histórico de visitas dele sai dos relatórios."))return;DB.postos=DB.postos.filter(p=>p.id!==id);saveDB();fecharSheet();render();toast("Posto excluído.")}
+let fpPrecisao="";
+function formPosto(id){
+  const p=id?postoById(id):{nome:"",cliente:"",endereco:"",prioridade:"media",freq:2,lat:"",lng:"",raio:DB.cfg.raioPadrao,obs:"",ativo:true};
+  fpPrecisao=p.locPrecisao||"";
+  abrirSheet(`<h2>${id?"✏️ Editar posto":"＋ Novo posto"}</h2>
+    <label>Nome do posto *</label><input id="fp_nome" value="${esc(p.nome)}" placeholder="Ex.: Condomínio Vista Alegre">
+    <label>Cliente</label><input id="fp_cliente" value="${esc(p.cliente)}">
+    <label>Endereço</label><input id="fp_end" value="${esc(p.endereco)}" placeholder="Rua, número, bairro, cidade">
+    <div class="grid g2"><div><label>Prioridade</label><select id="fp_prio">
+      <option value="alta" ${p.prioridade==="alta"?"selected":""}>Alta</option>
+      <option value="media" ${p.prioridade==="media"?"selected":""}>Média</option>
+      <option value="baixa" ${p.prioridade==="baixa"?"selected":""}>Baixa</option></select></div>
+    <div><label>Visitas por semana</label><input type="number" id="fp_freq" min="1" max="7" value="${p.freq}"></div></div>
+    <h3>Localização do posto *</h3>
+    <p class="mut">Estando no posto, toque em “Usar minha localização”. Ou cole abaixo o <b>endereço</b>, as <b>coordenadas</b> ou o <b>link do Google Maps</b> — o campo reconhece sozinho. Se não achar agora, salve como <b>localização pendente</b> e complete depois.</p>
+    <div class="btnrow"><button class="btn am" onclick="gpsParaPosto()">📡 Usar minha localização</button>
+    <button class="btn" onclick="buscarLocalizacaoPosto()">🔎 Buscar endereço</button></div>
+    <label>Endereço, coordenadas ou link do Google Maps</label>
+    <textarea id="fp_colar" rows="2" placeholder="Ex.: Rua Exemplo, 100 - Centro, Cidade - SP&#10;ou -22.3719, -46.9469 ou link do Maps" oninput="analisarLocalizacaoPosto()"></textarea>
+    <p class="mut" id="fp_loc_msg" style="margin:6px 0 0"></p>
+    <div id="fp_geo_res"></div>
+    <div class="grid g2"><div><label>Latitude</label><input id="fp_lat" inputmode="decimal" value="${p.lat}"></div>
+    <div><label>Longitude</label><input id="fp_lng" inputmode="decimal" value="${p.lng}"></div></div>
+    <div class="grid g2"><div><label>Raio de check-in (metros)</label><input type="number" id="fp_raio" min="30" max="2000" value="${p.raio||DB.cfg.raioPadrao}"></div>
+    <div><label>Situação</label><select id="fp_ativo"><option value="1" ${p.ativo!==false?"selected":""}>Ativo</option><option value="0" ${p.ativo===false?"selected":""}>Inativo</option></select></div></div>
+    <label>Observação</label><textarea id="fp_obs" rows="2">${esc(p.obs||"")}</textarea>
+    <div class="err" id="fp_err"></div>
+    <div class="btnrow"><button class="btn ok" style="flex:1" onclick="salvarPosto('${id||""}')">Salvar posto</button>
+    <button class="btn ghost" onclick="fecharSheet()">Cancelar</button></div>
+    <div class="btnrow"><button class="btn ghost sm" onclick="salvarPosto('${id||""}',true)">Salvar sem localização (pendente)</button></div>`);
+}
+function gpsParaPosto(){
+  getPos(pos=>{$("#fp_lat").value=pos.lat.toFixed(6);$("#fp_lng").value=pos.lng.toFixed(6);fpPrecisao="GPS no posto (exata)";locMsg("#fp_loc_msg","✅ Localização capturada pelo GPS (±"+pos.precisao+" m). Confira e salve.",true);toast("Localização capturada (±"+pos.precisao+" m).")},
+    msg=>{const e=$("#fp_err");e.textContent=msg;e.style.display="block"});
+}
+let geoResultados=[];
+function locMsg(id,txt,ok){const e=$(id);if(!e)return;e.textContent=txt;e.style.color=ok?"var(--ok)":"var(--warn)";e.style.fontWeight="700"}
+function preencherCoords(lat,lng){$("#fp_lat").value=lat.toFixed(6);$("#fp_lng").value=lng.toFixed(6)}
+function analisarLocalizacaoPosto(){
+  const v=$("#fp_colar").value,cl=classifyLocationInput(v);
+  $("#fp_geo_res").innerHTML="";
+  if(cl.tipo==="vazio"){locMsg("#fp_loc_msg","");return cl}
+  if(cl.coords){preencherCoords(cl.coords.lat,cl.coords.lng);fpPrecisao="coordenadas (exata)";
+    locMsg("#fp_loc_msg","✅ Coordenadas reconhecidas e preenchidas abaixo. Confira e salve o posto.",true);return cl}
+  if(cl.tipo==="endereco")locMsg("#fp_loc_msg","📍 Isso é um endereço. Toque em “🔎 Buscar endereço” para localizar no mapa.");
+  else if(cl.tipo==="link-curto")locMsg("#fp_loc_msg","🔗 Link curto do Maps reconhecido. Toque em “🔎 Buscar endereço” que eu tento abrir e pegar o ponto.");
+  else if(cl.tipo==="link-sem-coords")locMsg("#fp_loc_msg","🔗 Link do Maps sem coordenadas visíveis. Toque em “🔎 Buscar endereço” para localizar pelo nome/endereço do link.");
+  else if(cl.tipo==="link-outro")locMsg("#fp_loc_msg","⚠️ Esse link não é do Google Maps. Cole o endereço do posto ou as coordenadas, ou use o GPS no local.");
+  else locMsg("#fp_loc_msg","⚠️ Não reconheci isso. Cole o endereço completo (rua, número, cidade - UF), as coordenadas (ex.: -22.3719, -46.9469) ou o link do Google Maps.");
+  return cl;
+}
+async function geocodificar(q){
+  if(!navigator.onLine)throw new Error("sem-internet");
+  const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&countrycodes=br&q="+encodeURIComponent(q);
+  let r;try{r=await fetch(url,{headers:{"Accept":"application/json"}})}catch(e){throw new Error("sem-internet")}
+  if(!r.ok)throw new Error("servico");
+  return await r.json();
+}
+async function buscarEnderecoTexto(q,msgId,resId,aoEscolher){
+  locMsg(msgId,"🔎 Procurando no mapa… (se o número exato não estiver no mapa, tento rua, CEP e cidade)");
+  let achado;
+  try{achado=await buscarEmCascata(q,geocodificar,()=>new Promise(r=>setTimeout(r,400)))}
+  catch(e){locMsg(msgId,e.message==="sem-internet"
+    ?"📵 Sem internet agora — a busca de endereço precisa de conexão. Conecte e tente de novo, use “Usar minha localização” estando no posto, ou salve como localização pendente e complete depois."
+    :"⚠️ O serviço de mapas não respondeu. Tente de novo em instantes, use o GPS no posto ou salve como localização pendente.");return}
+  const res=achado.resultados;
+  if(!res.length){locMsg(msgId,"🔎 Não encontrei esse endereço no mapa nem por rua/CEP/cidade. Confira rua, número, cidade e UF — ou salve o posto como “localização pendente” e complete depois com o GPS estando no posto.");return}
+  geoResultados=res;window._geoAoEscolher=aoEscolher;
+  const unicoExato=res.length===1&&res[0]._precisao.exata;
+  if(unicoExato){aoEscolher(res[0],res[0]._precisao);
+    locMsg(msgId,"✅ Encontrei o número exato: "+res[0].display_name+" — coordenadas preenchidas. Confira e salve.",true);
+    $(resId).innerHTML="";return}
+  const parcial=!res[0]._precisao.exata;
+  locMsg(msgId,(parcial
+    ?"⚠️ O mapa não tem o número exato desse endereço. Achei pela precisão de “"+res[0]._precisao.rotulo+"” — toque para usar como referência e ajuste depois com o GPS estando no posto:"
+    :"Encontrei "+res.length+" lugares parecidos. Toque no certo:"));
+  $(resId).innerHTML=res.map((r,i)=>`<button class="row" onclick="escolherGeo(${i},'${resId}')"><span class="grow"><b>${esc(r.display_name.split(",")[0])}</b><small>${esc(r.display_name)}</small></span><span class="badge ${r._precisao.exata?"ok":"warn"}">precisão: ${esc(r._precisao.rotulo)}</span></button>`).join("");
+}
+function escolherGeo(i,resId){const r=geoResultados[i];if(!r)return;
+  if(window._geoAoEscolher)window._geoAoEscolher(r,r._precisao);
+  $(resId).innerHTML="";
+  const msgId=resId==="#fp_geo_res"?"#fp_loc_msg":"#cf_loc_msg";
+  locMsg(msgId,"✅ Local escolhido (precisão: "+r._precisao.rotulo+"): "+r.display_name+" — coordenadas preenchidas."+(r._precisao.exata?" Confira e salve.":" Ajuste depois com o GPS estando no posto e salve."),true);}
+async function resolverLinkCurto(url){
+  const r=await fetch(url,{redirect:"follow"});
+  const c=parseCoords(r.url||"");
+  if(c)return c;
+  throw new Error("sem-coords");
+}
+async function buscarLocalizacaoPosto(){
+  const cl=analisarLocalizacaoPosto();
+  const aoEscolher=(r,prec)=>{preencherCoords(parseFloat(r.lat),parseFloat(r.lon));fpPrecisao=prec?prec.rotulo:"";
+    if(!$("#fp_end").value.trim())$("#fp_end").value=r.display_name;};
+  if(cl.coords)return;
+  if(cl.tipo==="link-curto"||cl.tipo==="link-sem-coords"){
+    if(cl.tipo==="link-curto"){
+      locMsg("#fp_loc_msg","🔗 Abrindo o link curto para pegar o ponto…");
+      try{const c=await resolverLinkCurto(cl.url);preencherCoords(c.lat,c.lng);fpPrecisao="link do Maps (exata)";
+        locMsg("#fp_loc_msg","✅ Link aberto e coordenadas preenchidas abaixo. Confira e salve o posto.",true);return}
+      catch(e){/* navegador bloqueou: cai para endereço/ orientação */}
+    }
+    if(cl.endereco){locMsg("#fp_loc_msg","O navegador não deixou abrir o link direto — vou localizar pelo endereço que veio junto:");
+      return buscarEnderecoTexto(cl.endereco,"#fp_loc_msg","#fp_geo_res",aoEscolher)}
+    locMsg("#fp_loc_msg","⚠️ O navegador não deixou abrir esse link curto daqui. Passo simples: abra o link no Google Maps, segure o dedo no ponto do posto e copie as coordenadas que aparecem — depois cole aqui. Ou cole o endereço completo e toque em “Buscar endereço”.");
+    $("#fp_geo_res").innerHTML=`<div class="btnrow"><a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(cl.url)}">Abrir o link no Maps</a></div>`;
+    return;
+  }
+  const q=cl.tipo==="endereco"?cl.endereco:($("#fp_end").value.trim()||$("#fp_nome").value.trim());
+  if(!q){locMsg("#fp_loc_msg","✍️ Cole o endereço do posto no campo acima (rua, número, cidade - UF) e toque em “Buscar endereço”.");return}
+  return buscarEnderecoTexto(q,"#fp_loc_msg","#fp_geo_res",aoEscolher);
+}
+function salvarPosto(id,pendente){
+  const nome=$("#fp_nome").value.trim();
+  const err=m=>{const e=$("#fp_err");e.textContent=m;e.style.display="block"};
+  if(!nome)return err("Dê um nome ao posto.");
+  let lat=parseFloat(String($("#fp_lat").value).replace(",",".")),lng=parseFloat(String($("#fp_lng").value).replace(",","."));
+  if(isNaN(lat)||isNaN(lng)){
+    const cl=classifyLocationInput($("#fp_colar").value);
+    if(pendente&&!cl.coords){lat=null;lng=null;
+      if(!$("#fp_end").value.trim()&&cl.endereco)$("#fp_end").value=cl.endereco;}
+    else if(cl.coords){lat=cl.coords.lat;lng=cl.coords.lng;preencherCoords(lat,lng);fpPrecisao=fpPrecisao||"coordenadas (exata)"}
+    else if(cl.tipo==="endereco")return err("Você colou um endereço, mas ainda não localizou no mapa. Toque em “🔎 Buscar endereço” e confirme o lugar — ou toque em “Salvar sem localização (pendente)” e complete depois.");
+    else if(cl.tipo==="link-curto")return err("Você colou um link curto do Maps. Toque em “🔎 Buscar endereço” para eu tentar abrir o link; se não abrir, abra o link no Maps, segure o dedo no ponto e cole aqui as coordenadas.");
+    else if(cl.tipo==="link-sem-coords")return err("Esse link do Maps não traz as coordenadas. Toque em “🔎 Buscar endereço” para localizar pelo nome/endereço, ou cole o endereço completo.");
+    else if(cl.tipo==="link-outro")return err("Esse link não é do Google Maps. Cole o endereço do posto, as coordenadas ou use “Usar minha localização” no posto.");
+    else if(cl.tipo==="invalido")return err("Não reconheci o que foi colado. Cole o endereço completo (rua, número, cidade - UF), as coordenadas (ex.: -22.3719, -46.9469) ou o link do Google Maps.");
+    else if($("#fp_end").value.trim())return err("Falta localizar o posto: toque em “🔎 Buscar endereço” para achar o endereço no mapa, ou use “Usar minha localização” estando no posto.");
+    else return err("Falta a localização do posto: use “Usar minha localização” no posto, ou cole o endereço/coordenadas/link do Maps e toque em “Buscar endereço”.");
+  }
+  if(lat!==null&&(lat<-90||lat>90||lng<-180||lng>180))return err("Latitude/longitude fora do intervalo válido (latitude −90 a 90, longitude −180 a 180). Confira se não trocou os dois números.");
+  const freq=Math.min(7,Math.max(1,parseInt($("#fp_freq").value)||1));
+  const dados={nome,cliente:$("#fp_cliente").value.trim(),endereco:$("#fp_end").value.trim(),prioridade:$("#fp_prio").value,
+    freq,lat,lng,locPendente:lat===null,locPrecisao:lat===null?"":(fpPrecisao||"manual"),
+    raio:Math.min(2000,Math.max(30,parseInt($("#fp_raio").value)||DB.cfg.raioPadrao)),
+    ativo:$("#fp_ativo").value==="1",obs:$("#fp_obs").value.trim()};
+  if(id){Object.assign(postoById(id),dados)}else{DB.postos.push({id:uid(),...dados,criadoPor:assinatura()})}
+  saveDB();fecharSheet();render();toast(lat===null?"Posto salvo como localização pendente: "+nome:"Posto salvo: "+nome);
+}
+/* ===== Semana ===== */
+function renderSemana(){
+  const seg=segundaDaSemana(hojeISO());seg.setDate(seg.getDate()+semanaOffset*7);
+  let html=`<div class="card"><h2>📅 Semana de ${fmtData(seg.toISOString().slice(0,10))}</h2>
+    <div class="btnrow"><button class="btn ghost sm" onclick="semanaOffset--;render()">◀ Semana anterior</button>
+    <button class="btn ghost sm" onclick="semanaOffset=0;render()">Esta semana</button>
+    <button class="btn ghost sm" onclick="semanaOffset++;render()">Próxima ▶</button>
+    <button class="btn am sm" onclick="ir('planejar')">🧭 Gerar semana</button></div></div>`;
+  for(let d=0;d<7;d++){
+    const data=new Date(seg);data.setDate(data.getDate()+d);const iso=data.toISOString().slice(0,10);
+    const rotas=DB.rotas.filter(r=>r.data===iso);
+    html+=`<div class="card"><h3 style="margin-top:0">${DIAS[d]} · ${fmtData(iso)}${iso===hojeISO()?' <span class="badge am">hoje</span>':""}</h3>`;
+    if(!rotas.length)html+=`<p class="mut">Sem rota.</p>`;
+    rotas.forEach(r=>{const feitos=r.itens.filter(i=>i.checkin).length;
+      html+=`<button class="row" onclick="rotaSelData='${iso}';ir('rota')"><span class="grow"><b>${esc(r.supervisorNome)}</b>
+      <small>${r.itens.map(i=>{const p=postoById(i.postoId);return (i.checkin?"✅ ":"")+esc(p?p.nome:"?")}).join(" → ")}</small>
+      <small>${feitos}/${r.itens.length} visitados · ≈ ${fmtKm(r.totalKm)}</small></span></button>`});
+    html+=`</div>`;
+  }
+  $("#main").innerHTML=html;
+}
+/* ===== Histórico ===== */
+function todasVisitas(){
+  const out=[];DB.rotas.forEach(r=>r.itens.forEach(i=>{if(i.checkin)out.push({rota:r,item:i,posto:postoById(i.postoId)})}));
+  return out.sort((a,b)=>b.item.checkin.hora.localeCompare(a.item.checkin.hora));
+}
+function renderHistorico(){
+  const v=todasVisitas();
+  $("#main").innerHTML=`<div class="card"><h2>🕘 Histórico de visitas (${v.length})</h2>
+  ${v.length?v.slice(0,100).map(({rota,item,posto})=>`<div class="row"><span class="num done">✓</span>
+    <span class="grow"><b>${esc(posto?posto.nome:"(posto excluído)")}</b>
+    <small>${new Date(item.checkin.hora).toLocaleString("pt-BR")} · ${esc(rota.supervisorNome)}</small>
+    <small>${item.checkin.semGps?"sem GPS":item.checkin.dentro?"✅ dentro do raio":"⚠️ fora do raio"}${item.checkin.obs?" · "+esc(item.checkin.obs):""}</small></span>
+    ${item.checkin.foto?`<img class="thumb" src="${item.checkin.foto}" alt="">`:""}</div>`).join("")
+  :`<p class="mut">Nenhuma visita registrada ainda. Faça check-in na rota do dia.</p>`}</div>`;
+}
+/* ===== Relatórios ===== */
+function renderRelatorios(){
+  const hoje=hojeISO(),seg=segundaDaSemana(hoje),fim=new Date(seg);fim.setDate(fim.getDate()+7);
+  const vSem=todasVisitas().filter(({item})=>{const t=new Date(item.checkin.hora);return t>=seg&&t<fim});
+  const cobertos=new Set(vSem.map(x=>x.item.postoId));
+  const ativos=DB.postos.filter(p=>p.ativo!==false);
+  const semVisita=ativos.filter(p=>!cobertos.has(p.id));
+  const kmSem=DB.rotas.filter(r=>{const t=new Date(r.data+"T12:00:00");return t>=seg&&t<fim}).reduce((s,r)=>s+r.totalKm,0);
+  const fora=todasVisitas().filter(x=>x.item.checkin.dentro===false).length;
+  $("#main").innerHTML=`
+  <div class="grid g2">
+    <div class="card"><div class="kpilab">Cobertura da semana</div><div class="kpi">${cobertos.size}/${ativos.length}</div><div class="mut">postos visitados desde segunda</div></div>
+    <div class="card"><div class="kpilab">Visitas na semana</div><div class="kpi">${vSem.length}</div></div>
+    <div class="card"><div class="kpilab">KM estimado (rotas da semana)</div><div class="kpi">${fmtKm(kmSem)}</div><div class="mut">linha reta, estimativa</div></div>
+    <div class="card"><div class="kpilab">Check-ins fora do raio</div><div class="kpi">${fora}</div><div class="mut">no histórico todo</div></div>
+  </div>
+  <div class="card"><h2>Postos sem visita esta semana (${semVisita.length})</h2>
+    ${semVisita.length?semVisita.map(p=>{const d=diasSemVisita(p);return `<button class="row" onclick="abrirPosto('${p.id}')"><span class="grow"><b>${esc(p.nome)}</b><small>${esc(p.cliente||"")} · meta ${p.freq}x/semana</small></span><span class="badge warn">${d===null?"nunca":d+" dia(s)"}</span></button>`}).join(""):`<p class="mut">Todos os postos ativos já foram visitados esta semana. 🎉</p>`}
+  </div>
+  <div class="card"><h2>Exportar</h2>
+    <div class="btnrow"><button class="btn" onclick="exportarCSV()">⬇️ Visitas (Excel/CSV)</button>
+    <button class="btn ghost" onclick="resumoSemanaWhatsApp()">💬 Resumo da semana (WhatsApp)</button></div></div>`;
+}
+function baixar(nome,conteudo,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([conteudo],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function exportarCSV(){
+  const linhas=[["Data","Hora","Posto","Cliente","Supervisor","GPS","Distância do posto (m)","Observação","Assinatura"]];
+  todasVisitas().forEach(({rota,item,posto})=>{const c=item.checkin,d=new Date(c.hora);
+    linhas.push([d.toLocaleDateString("pt-BR"),d.toLocaleTimeString("pt-BR"),posto?posto.nome:"",posto?posto.cliente||"":"",rota.supervisorNome,
+      c.semGps?"sem GPS":c.dentro?"dentro do raio":"fora do raio",c.distM==null?"":Math.round(c.distM),c.obs||"",c.assinatura])});
+  const csv="﻿"+linhas.map(l=>l.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(";")).join("\n");
+  baixar("pj-rotas-visitas.csv",csv,"text/csv;charset=utf-8");toast("Arquivo de visitas baixado.");
+}
+function resumoSemanaWhatsApp(){
+  const seg=segundaDaSemana(hojeISO()),fim=new Date(seg);fim.setDate(fim.getDate()+7);
+  const v=todasVisitas().filter(({item})=>{const t=new Date(item.checkin.hora);return t>=seg&&t<fim});
+  const cobertos=new Set(v.map(x=>x.item.postoId)).size,ativos=DB.postos.filter(p=>p.ativo!==false).length;
+  const txt="📅 *Supervisão — semana de "+fmtData(seg.toISOString().slice(0,10))+"*\n✅ "+v.length+" visita(s) · "+cobertos+"/"+ativos+" postos cobertos\nPJ Rotas";
+  navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Resumo copiado! Cole no WhatsApp."),()=>prompt("Copie o resumo:",txt));
+}
+/* ===== Usuários ===== */
+function renderUsuarios(){
+  if(user().perfil!=="admin")return ir("painel");
+  $("#main").innerHTML=`<div class="card"><h2>👤 Usuários</h2>
+    <div class="btnrow"><button class="btn am" onclick="formUsuario()">＋ Novo supervisor</button></div>
+    <div style="margin-top:12px">${DB.users.map(u=>`
+      <button class="row" onclick="formUsuario('${u.id}')"><span class="grow"><b>${esc(u.nome)}</b>
+      <small>@${esc(u.usuario)} · ${u.perfil==="admin"?"Administrador":"Supervisor"}${u.turno?" · "+esc(u.turno):""}</small></span>
+      <span class="badge ${u.ativo===false?"bad":"ok"}">${u.ativo===false?"inativo":"ativo"}</span></button>`).join("")}</div></div>`;
+}
+function formUsuario(id){
+  const u=id?DB.users.find(x=>x.id===id):{nome:"",usuario:"",perfil:"supervisor",turno:"",ativo:true};
+  const eu=id===user().id;
+  abrirSheet(`<h2>${id?"✏️ Editar usuário":"＋ Novo supervisor"}</h2>
+    <label>Nome</label><input id="fu_nome" value="${esc(u.nome)}">
+    <label>Usuário (login simples)</label><input id="fu_user" value="${esc(u.usuario)}" ${id?"disabled":""}>
+    <label>${id?"Nova senha (deixe vazio para manter)":"Senha"}</label><input id="fu_senha" type="password">
+    <div class="grid g2"><div><label>Perfil</label><select id="fu_perfil" ${eu?"disabled":""}>
+      <option value="supervisor" ${u.perfil==="supervisor"?"selected":""}>Supervisor</option>
+      <option value="admin" ${u.perfil==="admin"?"selected":""}>Administrador</option></select></div>
+    <div><label>Turno</label><input id="fu_turno" value="${esc(u.turno||"")}" placeholder="Ex.: Diurno"></div></div>
+    <label>Situação</label><select id="fu_ativo" ${eu?"disabled":""}><option value="1" ${u.ativo!==false?"selected":""}>Ativo</option><option value="0" ${u.ativo===false?"selected":""}>Inativo</option></select>
+    <div class="err" id="fu_err"></div>
+    <div class="btnrow"><button class="btn ok" style="flex:1" onclick="salvarUsuario('${id||""}')">Salvar</button>
+    <button class="btn ghost" onclick="fecharSheet()">Cancelar</button></div>`);
+}
+function salvarUsuario(id){
+  const nome=$("#fu_nome").value.trim(),senha=$("#fu_senha").value;
+  const err=m=>{const e=$("#fu_err");e.textContent=m;e.style.display="block"};
+  if(!nome)return err("Informe o nome.");
+  if(id){const u=DB.users.find(x=>x.id===id);u.nome=nome;u.turno=$("#fu_turno").value.trim();
+    if(id!==user().id){u.perfil=$("#fu_perfil").value;u.ativo=$("#fu_ativo").value==="1"}
+    if(senha){if(senha.length<4)return err("Senha com pelo menos 4 caracteres.");u.senha=hash(senha)}
+  }else{
+    const usuario=$("#fu_user").value.trim().toLowerCase();
+    if(!usuario||senha.length<4)return err("Informe usuário e senha (mín. 4 caracteres).");
+    if(DB.users.some(x=>x.usuario===usuario))return err("Já existe um usuário com esse login.");
+    DB.users.push({id:uid(),nome,usuario,senha:hash(senha),perfil:$("#fu_perfil").value,turno:$("#fu_turno").value.trim(),ativo:true});
+  }
+  saveDB();fecharSheet();render();toast("Usuário salvo.");
+}
+/* ===== Configuração / backup / demo ===== */
+function renderConfig(){
+  if(user().perfil!=="admin")return ir("painel");
+  $("#main").innerHTML=`
+  <div class="card"><h2>⚙️ Configuração</h2>
+    <label>Raio padrão de check-in (metros)</label>
+    <input type="number" id="cf_raio" min="30" max="2000" value="${DB.cfg.raioPadrao}">
+    <div class="btnrow"><button class="btn" onclick="DB.cfg.raioPadrao=Math.min(2000,Math.max(30,parseInt(document.getElementById('cf_raio').value)||200));saveDB();toast('Raio padrão salvo.')">Salvar</button></div>
+    <h3>🏢 Bases (ponto de partida)</h3>
+    ${DB.bases.length?DB.bases.map(b=>`<div class="row"><span class="grow"><b>${esc(b.nome)}</b><small>${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}</small></span>
+      <button class="btn bad sm" onclick="DB.bases=DB.bases.filter(x=>x.id!=='${b.id}');saveDB();render()">Excluir</button></div>`).join(""):`<p class="mut">Nenhuma base cadastrada. A base é o ponto de partida fixo das rotas (escritório, garagem…).</p>`}
+    <label>Nome da base</label><input id="cf_base_nome" placeholder="Ex.: Base PJ">
+    <label>Endereço, coordenadas ou link do Google Maps</label>
+    <textarea id="cf_base_coords" rows="2" placeholder="Endereço completo, -22.3719, -46.9469 ou link do Maps"></textarea>
+    <p class="mut" id="cf_loc_msg" style="margin:6px 0 0"></p><div id="cf_geo_res"></div>
+    <div class="btnrow"><button class="btn ghost" onclick="gpsParaBase()">📡 Usar minha localização</button>
+    <button class="btn ghost" onclick="buscarLocalizacaoBase()">🔎 Buscar endereço</button>
+    <button class="btn" onclick="salvarBase()">Salvar base</button></div>
+    <div class="err" id="cf_err"></div>
+  </div>
+  <div class="card"><h2>🗄️ Backup</h2>
+    <p class="mut">Os dados ficam neste aparelho/navegador. Faça backup regularmente e guarde o arquivo.</p>
+    <div class="btnrow"><button class="btn" onclick="baixarBackup()">⬇️ Baixar backup (JSON)</button>
+    <label class="btn ghost" style="margin:0">⬆️ Restaurar<input type="file" accept=".json,application/json" style="display:none" onchange="restaurarBackup(this)"></label></div>
+  </div>
+  <div class="card"><h2>🧪 Demonstração</h2>
+    <p class="mut">Postos fictícios para testar o planejamento e o check-in. Remova quando for usar de verdade.</p>
+    <div class="btnrow"><button class="btn ghost" onclick="carregarDemo()">Carregar demonstração</button>
+    <button class="btn bad" onclick="removerDemo()">Remover demonstração</button></div>
+    <p class="mut">PJ Rotas ${VERSAO} · PJ Tecnologia e Sistemas</p>
+  </div>`;
+}
+function gpsParaBase(){getPos(pos=>{$("#cf_base_coords").value=pos.lat.toFixed(6)+", "+pos.lng.toFixed(6);toast("Localização capturada.")},
+  msg=>{const e=$("#cf_err");e.textContent=msg;e.style.display="block"})}
+async function buscarLocalizacaoBase(){
+  const cl=classifyLocationInput($("#cf_base_coords").value);
+  const aoEscolher=r=>{$("#cf_base_coords").value=parseFloat(r.lat).toFixed(6)+", "+parseFloat(r.lon).toFixed(6)};
+  if(cl.coords){$("#cf_base_coords").value=cl.coords.lat.toFixed(6)+", "+cl.coords.lng.toFixed(6);
+    locMsg("#cf_loc_msg","✅ Coordenadas reconhecidas. Toque em “Salvar base”.",true);return}
+  if(cl.tipo==="link-curto"){
+    locMsg("#cf_loc_msg","🔗 Abrindo o link curto para pegar o ponto…");
+    try{const c=await resolverLinkCurto(cl.url);
+      $("#cf_base_coords").value=c.lat.toFixed(6)+", "+c.lng.toFixed(6);
+      locMsg("#cf_loc_msg","✅ Link aberto e coordenadas preenchidas. Toque em “Salvar base”.",true);return}
+    catch(e){if(!cl.endereco){locMsg("#cf_loc_msg","⚠️ O navegador não deixou abrir esse link curto. Abra o link no Maps, segure o dedo no ponto, copie as coordenadas e cole aqui — ou cole o endereço completo.");return}}
+  }
+  const q=cl.endereco||"";
+  if(!q){locMsg("#cf_loc_msg","✍️ Cole o endereço da base (rua, número, cidade - UF) e toque em “Buscar endereço”.");return}
+  return buscarEnderecoTexto(q,"#cf_loc_msg","#cf_geo_res",aoEscolher);
+}
+function salvarBase(){
+  const nome=$("#cf_base_nome").value.trim();
+  const err=m=>{const e=$("#cf_err");e.textContent=m;e.style.display="block"};
+  if(!nome)return err("Dê um nome à base.");
+  const cl=classifyLocationInput($("#cf_base_coords").value);
+  if(!cl.coords){
+    if(cl.tipo==="endereco"||cl.tipo==="link-sem-coords")return err("Você colou um endereço/link sem coordenadas. Toque em “🔎 Buscar endereço”, confirme o lugar e salve.");
+    if(cl.tipo==="link-curto")return err("Link curto do Maps: toque em “🔎 Buscar endereço” para tentar abrir; se não abrir, copie as coordenadas no Maps e cole aqui.");
+    if(cl.tipo==="vazio")return err("Falta a localização da base: cole o endereço/coordenadas/link ou use “Usar minha localização”.");
+    return err("Não reconheci a localização. Cole o endereço completo, as coordenadas (ex.: -22.3719, -46.9469) ou o link do Google Maps.");
+  }
+  DB.bases.push({id:uid(),nome,lat:cl.coords.lat,lng:cl.coords.lng});saveDB();render();toast("Base salva: "+nome);
+}
+function baixarBackup(){baixar("pj-rotas-backup-"+hojeISO()+".json",JSON.stringify(DB,null,2),"application/json");toast("Backup baixado.")}
+function restaurarBackup(input){
+  const f=input.files[0];if(!f)return;
+  f.text().then(t=>{try{const novo=JSON.parse(t);
+    if(!novo||!Array.isArray(novo.users)||!Array.isArray(novo.postos)||!Array.isArray(novo.rotas))throw new Error("formato");
+    if(!confirm("Restaurar este backup? Ele substitui todos os dados atuais deste aparelho."))return;
+    DB=novo;DB.bases=DB.bases||[];DB.cfg=DB.cfg||{raioPadrao:200};saveDB();sess=null;sessionStorage.removeItem("pj_rotas_sess");render();toast("Backup restaurado. Entre novamente.");
+  }catch(e){alert("Arquivo de backup inválido.")}});
+}
+function carregarDemo(){
+  if(DB.postos.some(p=>p.demo)){toast("A demonstração já está carregada.");return}
+  const base={lat:-22.3719,lng:-46.9469};
+  const nomes=[["Condomínio Vista Alegre","Síndico Almeida",0.012,0.008,"alta",3],["Galpão Logística Sul","TransVale",-0.018,0.014,"alta",2],
+    ["Escola Municipal Central","Prefeitura",0.004,-0.010,"media",2],["Fábrica Metalúrgica Norte","MetalNorte",0.032,0.020,"media",2],
+    ["Shopping Praça","Adm. Praça",-0.006,-0.016,"alta",3],["Condomínio Lago Azul","Síndica Prado",-0.028,-0.030,"media",1],
+    ["Hospital Regional (portaria)","Saúde Vida",0.020,-0.024,"alta",2],["Centro de Distribuição Leste","CD Leste",0.010,0.042,"baixa",1],
+    ["Parque Industrial Oeste","Indústrias Oeste",-0.014,0.038,"media",2]];
+  nomes.forEach(([nome,cliente,dla,dlo,prio,freq])=>DB.postos.push({id:uid(),nome,cliente,endereco:"(demonstração)",prioridade:prio,freq,
+    lat:base.lat+dla,lng:base.lng+dlo,raio:250,ativo:true,obs:"",demo:true}));
+  DB.bases.push({id:uid(),nome:"Base PJ (demonstração)",lat:base.lat,lng:base.lng,demo:true});
+  saveDB();render();toast("Demonstração carregada: 9 postos fictícios. Vá em Planejar!");
+}
+function removerDemo(){
+  if(!confirm("Remover os postos e a base de demonstração?"))return;
+  const ids=new Set(DB.postos.filter(p=>p.demo).map(p=>p.id));
+  DB.postos=DB.postos.filter(p=>!p.demo);DB.bases=DB.bases.filter(b=>!b.demo);
+  DB.rotas=DB.rotas.map(r=>({...r,itens:r.itens.filter(i=>!ids.has(i.postoId))})).filter(r=>r.itens.length);
+  saveDB();render();toast("Demonstração removida.");
+}
+/* ===== Ajuda ===== */
+function renderAjuda(){
+  const topicos=[
+    ["🚀 Como funciona, em 1 minuto","1) Cadastre cada <b>posto</b> com a localização dele (GPS no local ou coordenadas). 2) Em <b>Planejar</b>, gere a rota do dia ou a <b>semana toda</b>: o sistema distribui os postos por proximidade, prioridade, frequência semanal e tempo sem visita. 3) Na rua, abra a <b>Rota do dia</b>, navegue pelo Maps/Waze e faça <b>check-in</b> em cada posto. 4) Acompanhe cobertura e pendências no Painel e nos Relatórios."],
+    ["📍 Cadastrar posto","Em <b>Postos → Novo posto</b>: nome, cliente, endereço, prioridade e <b>quantas visitas por semana</b> ele precisa. Na localização: estando no posto, toque <b>“Usar minha localização”</b>; ou cole o <b>endereço</b>, as <b>coordenadas</b> ou o <b>link do Google Maps</b> (inclusive o link curto e o texto compartilhado do Maps) e toque <b>“🔎 Buscar endereço”</b> — o campo reconhece sozinho e mostra o lugar encontrado para você confirmar. A busca de endereço precisa de internet e tenta em cascata (endereço completo → sem CEP → rua+número+cidade → rua+cidade → CEP → cidade), mostrando a <b>precisão</b> do que achou: se for só rua/bairro/cidade, use como referência e ajuste depois com o GPS no posto. Se não achar nada, toque <b>“Salvar sem localização (pendente)”</b>: o posto fica cadastrado com selo ⚠️, fora das rotas, até você completar a localização. O <b>raio</b> é a distância máxima para o check-in contar como “dentro” (padrão 200 m; posto grande pode pedir 300–500 m)."],
+    ["🧭 Planejar a rota do dia","Escolha supervisor, data, <b>ponto de partida</b> (seu GPS ou uma base cadastrada) e quantos postos. O sistema pega primeiro quem está <b>há mais tempo sem visita</b>, pesa <b>prioridade e frequência</b>, agrupa os <b>próximos</b> e ordena a visita do mais perto ao mais longe."],
+    ["📅 Distribuir a semana","Gera <b>segunda a domingo</b> de uma vez: posto de 3x/semana entra em dias espaçados (ex.: seg/qua/sex), posto de 1x entra uma vez, sempre agrupando a mesma região no mesmo dia. Confira a prévia e salve. Gerar de novo substitui rotas da semana que ainda não têm check-in."],
+    ["✅ Check-in no posto","Na <b>Rota do dia</b>, toque <b>Check-in</b> ao chegar. O sistema pega seu GPS, calcula a distância até o posto e marca <b>dentro/fora do raio</b>, com hora, observação, foto opcional e sua assinatura. Se o GPS falhar, dá para registrar <b>sem GPS</b> — fica marcado assim no histórico."],
+    ["🧭 Maps e Waze","Cada posto tem botões <b>Maps</b> e <b>Waze</b> para navegar até ele, e a rota do dia tem <b>“Rota completa no Google Maps”</b> com todas as paradas na ordem."],
+    ["📊 Relatórios","Cobertura da semana (postos visitados ÷ ativos), postos sem visita, KM estimado das rotas e check-ins fora do raio. Exporte as visitas em <b>Excel/CSV</b> e copie o <b>resumo da semana</b> para o WhatsApp."],
+    ["👤 Usuários e permissões","O <b>administrador</b> cria supervisores (menu ☰ → Usuários), exclui rotas/postos, faz backup e configura bases/raio. O <b>supervisor</b> planeja, faz check-in e cadastra/edita postos. Toda ação sai assinada com nome e turno."],
+    ["⚠️ Limitações honestas","<b>GPS:</b> depende da permissão de localização do celular e funciona melhor ao ar livre; dentro de galpão pode variar dezenas de metros. <b>Distância/KM:</b> é estimativa em <b>linha reta</b> entre os pontos — a rua real é mais longa; use para comparar rotas, não como odômetro. <b>Dados:</b> ficam neste aparelho/navegador — faça <b>backup</b> em Configuração. Sem internet, o check-in funciona, mas Maps/Waze precisam de conexão."],
+    ["⚠️ Localização pendente e precisão","Posto com selo <b>⚠️ localização pendente</b> está cadastrado, mas <b>fora das rotas</b> (o sistema avisa ao planejar). Para completar: <b>Postos → toque no posto → Completar localização</b> — o melhor é o botão <b>“Usar minha localização”</b> estando na portaria do posto. Selo <b>“precisão: rua/bairro/cidade”</b> significa que o ponto é aproximado: entra na rota, mas o check-in pode acusar fora do raio até você ajustar pelo GPS no local."],
+    ["🌐 Publicar no GitHub Pages (recomendado)","1) No GitHub, crie um repositório (ex.: <b>pj-rotas</b>). 2) Envie este arquivo com o nome <b>index.html</b> (Add file → Upload files). 3) Em <b>Settings → Pages</b>, escolha a branch <b>main</b> e salve. 4) Abra o endereço <b>https://seu-usuario.github.io/pj-rotas/</b> no celular e adicione à tela inicial. No site publicado (<b>https</b>), o <b>GPS</b> e a tentativa de abrir <b>link curto do Maps</b> funcionam melhor do que no visualizador local de arquivos. <b>Atenção:</b> os dados ficam salvos por endereço no navegador — antes de trocar para o site, baixe o <b>backup</b> em Configuração e restaure no site publicado, senão começa vazio lá. Cada atualização: suba o novo index.html por cima e recarregue a página."],
+    ["🆘 Problemas comuns","<b>“Permissão de localização negada”:</b> libere a localização nas configurações do navegador para este site. <b>Rota vazia:</b> cadastre postos ativos com localização. <b>Check-in fora do raio estando no posto:</b> aumente o raio do posto ou recadastre a localização no ponto certo (portaria). <b>Esqueceu a senha:</b> o administrador redefine em Usuários."]
+  ];
+  $("#main").innerHTML=`<div class="card"><h2>❓ Ajuda — PJ Rotas ${VERSAO}</h2>
+    ${topicos.map(([t,c],i)=>`<details ${i===0?"open":""}><summary>${t}</summary><p class="mut" style="color:var(--txt)">${c}</p></details>`).join("")}</div>`;
+}
+render();
+</script>
+</body>
+</html>
