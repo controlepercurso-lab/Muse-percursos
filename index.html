@@ -57,7 +57,7 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:8px;bord
 <div class="toast" id="toast"></div>
 <script>
 "use strict";
-const VERSAO="v1.2.0", KEY="pj_rotas_v1", TEMA_KEY="pj_rotas_tema";
+const VERSAO="v1.4.0", KEY="pj_rotas_v1", TEMA_KEY="pj_rotas_tema";
 /* Base padrão de saída E retorno de todas as rotas (editável em Configuração). */
 const BASE_PADRAO={nome:"Shopping Buriti Mogi Guaçu",lat:-22.368217,lng:-46.95324};
 function temLocalizacao(p){return !!p&&typeof p.lat==="number"&&typeof p.lng==="number"&&isFinite(p.lat)&&isFinite(p.lng)}
@@ -200,72 +200,87 @@ function urgencia(p,lastVisit,hoje){
   const ideal=7/Math.max(1,p.freq||1);
   return dias*2+prio*4+Math.max(0,dias-ideal)*3;
 }
-/* ===== Região / cidade ===== */
-function chaveRegiao(nome){return String(nome||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim()}
+/* ===== Cidade (escala por cidade, nunca por região) ===== */
+function chaveCidade(nome){return String(nome||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim()}
+const chaveRegiao=chaveCidade;
 const ESTADOS_BR=["acre","alagoas","amapá","amazonas","bahia","ceará","distrito federal","espírito santo","goiás","maranhão","mato grosso do sul","mato grosso","minas gerais","pará","paraíba","paraná","pernambuco","piauí","rio de janeiro","rio grande do norte","rio grande do sul","rondônia","roraima","santa catarina","são paulo","sergipe","tocantins"];
-function regiaoInvalida(nome){
+function cidadeInvalida(nome){
   const n=String(nome||"").trim();
   if(!n)return true;
-  if(/^(brasil|região|regiao|sudeste|sul|norte|nordeste|centro-oeste|sem região|sem regiao)$/i.test(n))return true;
+  if(/^(brasil|região|regiao|sudeste|sul|norte|nordeste|centro-oeste|sem região|sem regiao|sem cidade)$/i.test(n))return true;
   if(/^(região|regiao)\s+(sudeste|sul|norte|nordeste|centro-oeste)$/i.test(n))return true;
   if(ESTADOS_BR.includes(n.toLowerCase()))return true;
   if(/^[A-Z]{2}$/.test(n))return true;
   return false;
 }
-/* Região automática é sempre a CIDADE do endereço — nunca a região do país
+const regiaoInvalida=cidadeInvalida;
+/* Cidade automática é sempre a CIDADE do endereço — nunca a região do país
    ("Região Sudeste"), o estado ou o país, que o mapa coloca no fim do
-   endereço completo: "Rua X, Bairro, Cidade, São Paulo, Região Sudeste, CEP, Brasil". */
-function extrairRegiaoDoEndereco(txt){
+   endereço completo. */
+function extrairCidadeDoEndereco(txt){
   const bruto=String(txt||"").replace(/\b\d{5}-?\d{3}\b/g," ").replace(/\s+/g," ").trim();
   if(!bruto||/demonstra/i.test(bruto))return"";
-  let m=bruto.match(/,\s*([^,]{2,40}?)\s*-\s*[A-Z]{2}\b/);           // "..., Cidade - UF"
-  if(m&&!regiaoInvalida(m[1]))return m[1].trim();
-  m=bruto.match(/-\s*([^,-]{2,40}?),\s*[A-Z]{2}\b/);                  // "Rua X - Cidade, UF"
-  if(m&&!regiaoInvalida(m[1])&&!/\b(rua|av\.?|avenida|rodovia|estrada)\b/i.test(m[1]))return m[1].trim();
+  let m=bruto.match(/,\s*([^,]{2,40}?)\s*-\s*[A-Z]{2}\b/);
+  if(m&&!cidadeInvalida(m[1]))return m[1].trim();
+  m=bruto.match(/-\s*([^,-]{2,40}?),\s*[A-Z]{2}\b/);
+  if(m&&!cidadeInvalida(m[1])&&!/\b(rua|av\.?|avenida|rodovia|estrada)\b/i.test(m[1]))return m[1].trim();
   const partes=bruto.split(",").map(x=>x.trim()).filter(Boolean)
-    .filter(x=>!regiaoInvalida(x))
-    .filter(x=>!/\d/.test(x))
+    .filter(x=>!cidadeInvalida(x)).filter(x=>!/\d/.test(x))
     .filter(x=>!/\b(rua|av\.?|avenida|rodovia|estrada|alameda|travessa|praça|praca|largo|via)\b/i.test(x));
-  /* Sem o estado/região/país, a cidade é a última parte que sobra
-     (depois da rua e do bairro). */
   for(let i=partes.length-1;i>=0;i--){
     const c=partes[i].replace(/\s*-\s*[A-Z]{2}$/,"").trim();
-    if(c.length>=2&&!regiaoInvalida(c))return c;
+    if(c.length>=2&&!cidadeInvalida(c))return c;
   }
   return"";
 }
-function regiaoDoPosto(p){
-  if(p&&p.demo)return"Demonstração";
-  const salva=(p&&p.regiao||"").trim();
-  const r=(!regiaoInvalida(salva)?salva:"")||extrairRegiaoDoEndereco(p&&p.endereco);
-  return r||"Sem região";
+const extrairRegiaoDoEndereco=extrairCidadeDoEndereco;
+function cidadeSalva(p){
+  if(!p)return"";
+  if(p.demo)return"Demonstração";
+  /* Campo antigo "regiao" pode trazer cidades juntadas ("Itapira/Amparo"):
+     escala é por cidade, então vale a cidade do endereço ou a primeira. */
+  const bruta=String(p.cidade||p.regiao||"").trim();
+  if(bruta&&!cidadeInvalida(bruta)&&!bruta.includes("/"))return bruta;
+  const doEnd=extrairCidadeDoEndereco(p.endereco);
+  if(doEnd)return doEnd;
+  if(bruta.includes("/")){const prim=bruta.split("/")[0].trim();if(!cidadeInvalida(prim))return prim}
+  return"";
 }
+/* Posto sem cidade no endereço/cadastro: ganha a cidade do posto conhecido
+   mais próximo (até 40 km). Se não houver, fica "" = escolher num toque. */
+function inferirCidade(p,postos){
+  const salva=cidadeSalva(p);if(salva)return{cidade:salva,inferida:false,distKm:0};
+  if(!p||!temLocalizacao(p)||!postos)return{cidade:"",inferida:false,distKm:null};
+  let melhor=null,bd=1e18;
+  postos.forEach(q=>{if(q===p||q.id===p.id||q.demo||!temLocalizacao(q))return;
+    const c=cidadeSalva(q);if(!c)return;
+    const d=haversineKm(p,q);if(d<bd){bd=d;melhor=c}});
+  if(melhor&&bd<=40)return{cidade:melhor,inferida:true,distKm:bd};
+  return{cidade:"",inferida:false,distKm:isFinite(bd)?bd:null};
+}
+function cidadeDoPosto(p,postos){
+  if(p&&p.demo)return"Demonstração";
+  return inferirCidade(p,postos).cidade;
+}
+const regiaoDoPosto=cidadeDoPosto;
 function centroide(postos){
   const l=postos.filter(temLocalizacao);if(!l.length)return null;
   return{lat:l.reduce((s,p)=>s+p.lat,0)/l.length,lng:l.reduce((s,p)=>s+p.lng,0)/l.length};
 }
-function agruparRegioes(postos){
-  const mapa=new Map(),semRegiao=[];
-  postos.filter(p=>p.ativo!==false&&temLocalizacao(p)).forEach(p=>{
-    const nome=regiaoDoPosto(p);
-    if(nome==="Sem região"){semRegiao.push(p);return}
-    const k=chaveRegiao(nome);
-    if(!mapa.has(k))mapa.set(k,{chave:k,nome,postos:[]});
+function agruparCidades(postos){
+  const lista=postos.filter(p=>p.ativo!==false&&temLocalizacao(p));
+  const mapa=new Map();
+  lista.forEach(p=>{
+    const nome=cidadeDoPosto(p,lista);
+    const k=nome?chaveCidade(nome):"__sem_cidade__";
+    if(!mapa.has(k))mapa.set(k,{chave:k,nome,semCidade:!nome,postos:[]});
     mapa.get(k).postos.push(p);
-  });
-  /* Posto sem cidade no endereço: agrupa só com quem está perto (≤20 km),
-     para nunca misturar cidades distantes no mesmo dia. */
-  let n=0;
-  semRegiao.forEach(p=>{
-    let g=[...mapa.values()].find(x=>x.semRegiao&&x.centro&&haversineKm(x.centro,p)<=20);
-    if(!g){g={chave:"sem-regiao-"+(++n),nome:"Sem região",postos:[],semRegiao:true};mapa.set(g.chave,g)}
-    g.postos.push(p);g.centro=centroide(g.postos);
   });
   mapa.forEach(g=>{g.centro=centroide(g.postos);g.ids=new Set(g.postos.map(p=>p.id))});
   return[...mapa.values()];
 }
-/* Coordenada suspeita: posto isolado, muito longe de todos os outros
-   (provável erro de cadastro — é o que gerava rotas de centenas de km). */
+const agruparRegioes=agruparCidades;
+/* Coordenada suspeita: posto isolado, muito longe de todos os outros. */
 function detectarSuspeitos(postos,bases){
   const l=(postos||[]).filter(p=>p.ativo!==false&&temLocalizacao(p));
   if(l.length<3)return[];
@@ -278,12 +293,13 @@ function detectarSuspeitos(postos,bases){
   const mediana=dists[Math.floor(dists.length/2)]||0;
   return infos.filter(i=>i.perto>250||(i.perto>120&&i.perto>Math.max(80,mediana*4))||
       (isFinite(i.basePerto)&&i.basePerto>300&&i.perto>150))
-    .map(i=>({id:i.p.id,nome:i.p.nome,regiao:regiaoDoPosto(i.p),
+    .map(i=>({id:i.p.id,nome:i.p.nome,cidade:cidadeDoPosto(i.p,l)||"cidade a escolher",
+      regiao:cidadeDoPosto(i.p,l)||"cidade a escolher",
       distMaisProximoKm:Math.round(i.perto),distBaseKm:isFinite(i.basePerto)?Math.round(i.basePerto):null}));
 }
 function custoOrdem(ordem,start){
   let total=0,cur=start;ordem.forEach(p=>{total+=haversineKm(cur,p);cur=p});
-  if(ordem.length&&start)total+=haversineKm(cur,start);   // retorno à base
+  if(ordem.length&&start)total+=haversineKm(cur,start);
   return total;
 }
 function doisOpt(ordem,start){
@@ -307,132 +323,249 @@ function ordenarProximidade(postos,start){
   out.totalKm=out.reduce((s,i)=>s+i.distTrecho,0)+out.retornoKm;
   return out;
 }
+/* Dia de trabalho (padrão 12h): tempo por visita + deslocamento estimado
+   pela velocidade média. É esse orçamento de horas que enche o dia,
+   encadeando cidades vizinhas no caminho sem voltar à base no meio. */
+function opcoesTempo(opts){opts=opts||{};return{
+  horasDia:opts.horasDia>0?opts.horasDia:12,
+  tempoVisitaMin:opts.tempoVisitaMin>0?opts.tempoVisitaMin:40,
+  velocidadeKmh:opts.velocidadeKmh>0?opts.velocidadeKmh:45}}
+function tempoEstimadoH(totalKm,qtdPostos,opts){const t=opcoesTempo(opts);
+  return totalKm/t.velocidadeKmh+qtdPostos*t.tempoVisitaMin/60}
+/* Cadeia de cidades do percurso, na ordem em que aparecem na rota
+   (ex.: Holambra → Jaguariúna → Valinhos → Campinas). */
+function cadeiaCidades(itens,postos){
+  const out=[],vistas=new Set();
+  (itens||[]).forEach(i=>{const c=cidadeDoPosto(i.posto,postos||[i.posto]);
+    if(c&&!vistas.has(chaveCidade(c))){vistas.add(chaveCidade(c));out.push(c)}});
+  return out;
+}
+function anexarTempo(itens,postos,opts){
+  const t=opcoesTempo(opts);
+  if(typeof itens.totalKm!=="number")itens.totalKm=itens.reduce((a,i)=>a+i.distTrecho,0)+(itens.retornoKm||0);
+  itens.tempoDeslocH=itens.totalKm/t.velocidadeKmh;
+  itens.tempoVisitaH=itens.length*t.tempoVisitaMin/60;
+  itens.horas=itens.tempoDeslocH+itens.tempoVisitaH;
+  itens.cadeia=cadeiaCidades(itens,postos);
+  return itens;
+}
 function totalItens(itens,start){
   if(itens&&typeof itens.totalKm==="number")return itens.totalKm;
   let t=itens.reduce((s,i)=>s+i.distTrecho,0);
   if(start&&itens.length)t+=haversineKm(itens[itens.length-1].posto,start);
   return t;
 }
-/* Escolhe UMA região foco: manual, ou automática pela urgência do posto
-   mais atrasado pesada pela distância da partida até a região. */
-function escolherRegiaoFoco(cand,start,lastVisits,hoje,regiaoManual){
-  const grupos=agruparRegioes(cand);if(!grupos.length)return null;
-  if(regiaoManual){
-    const g=grupos.find(x=>x.chave===chaveRegiao(regiaoManual));
+function escolherCidadeFoco(cand,start,lastVisits,hoje,cidadeManual){
+  const grupos=agruparCidades(cand).filter(g=>!g.semCidade);
+  if(!grupos.length)return null;
+  if(cidadeManual){
+    const g=grupos.find(x=>x.chave===chaveCidade(cidadeManual));
     if(g)return g;
   }
   let melhor=null,bs=-1e18;
   grupos.forEach(g=>{
     const uMax=Math.max(...g.postos.map(p=>urgencia(p,lastVisits[p.id],hoje)));
     const d=start&&g.centro?haversineKm(start,g.centro):0;
-    const score=uMax-d*0.35+g.postos.length*1.5;
+    const score=uMax-d*0.35+g.postos.length*4;
     if(score>bs){bs=score;melhor=g}
   });
   return melhor;
 }
-function elegiveisDaRegiao(cand,foco,raioKm){
-  if(!foco)return[];
-  /* Um dia = uma cidade/região. Cidade vizinha só entra se o usuário tiver
-     juntado as duas na mesma Região/Cidade no cadastro (ex.: "Itapira/Amparo")
-     — o raio não mistura mais cidade distante no mesmo dia. */
-  return cand.filter(p=>(foco.ids&&foco.ids.has(p.id))||
-    chaveRegiao(regiaoDoPosto(p))===foco.chave);
-}
-function selecionarEconomico(elegiveis,start,qtd,lastVisits,hoje,kmMax,scoreExtra){
-  if(!elegiveis.length||qtd<1)return[];
-  const scored=elegiveis.map(p=>({p,u:urgencia(p,lastVisits[p.id],hoje)+((scoreExtra&&scoreExtra(p))||0)}))
-    .sort((a,b)=>b.u-a.u);
-  const sel=[scored[0].p],rest=scored.slice(1);
-  while(sel.length<Math.min(qtd,elegiveis.length)&&rest.length){
-    const last=sel[sel.length-1];let bi=-1,bc=1e18;
-    rest.forEach((s,i)=>{
-      const total=ordenarProximidade([...sel,s.p],start).totalKm;
-      if(kmMax>0&&total>kmMax)return;
-      const custo=haversineKm(last,s.p)-s.u*0.15;
-      if(custo<bc){bc=custo;bi=i}
-    });
-    if(bi<0)break;
-    sel.push(rest.splice(bi,1)[0].p);
+const escolherRegiaoFoco=escolherCidadeFoco;
+/* Completa o percurso do dia em CADEIA de cidades vizinhas: localizada a
+   cidade foco, o supervisor segue para as cidades vizinhas no caminho
+   (ex.: Holambra → Jaguariúna → Valinhos → Campinas → Jundiaí), sempre
+   pelo menor desvio de KM, enchendo o dia de trabalho (padrão 12h =
+   visitas + deslocamento) sem voltar à base no meio. Cidade longe, fora
+   do caminho (desvio grande), não entra só para encher o dia. */
+function completarPercurso(cand,start,qtd,lastVisits,hoje,kmMax,opts){
+  opts=opts||{};
+  const tempo=opcoesTempo(opts);
+  const focoChave=opts.cidadeFoco?chaveCidade(opts.cidadeFoco):"";
+  const bonus=p=>urgencia(p,lastVisits[p.id],hoje)+((opts.scoreExtra&&opts.scoreExtra(p))||0);
+  const daFoco=cand.filter(p=>focoChave&&chaveCidade(cidadeDoPosto(p,cand))===focoChave);
+  const obrig=new Set(opts.obrigatorios||[]);
+  let sementePool=daFoco.length?daFoco:cand;
+  const sementeObrig=sementePool.filter(p=>obrig.has(p.id));
+  if(sementeObrig.length)sementePool=sementeObrig;
+  if(!sementePool.length||qtd<1)return anexarTempo(ordenarProximidade([],start),cand,tempo);
+  const semente=[...sementePool].sort((a,b)=>(bonus(b)-haversineKm(start,b)*0.4)-(bonus(a)-haversineKm(start,a)*0.4))[0];
+  const sel=[semente];let rest=cand.filter(p=>p.id!==semente.id);
+  const maxDesvio=opts.maxDesvioKm!=null?opts.maxDesvioKm:60;
+  let relaxou=0;
+  while(sel.length<Math.min(qtd,cand.length)&&rest.length){
+    const totalAtual=ordenarProximidade(sel,start).totalKm;
+    const horasAtual=tempoEstimadoH(totalAtual,sel.length,tempo);
+    if(horasAtual>=tempo.horasDia&&![...obrig].some(id=>rest.some(p=>p.id===id)))break;
+    const cidadesCadeia=new Set(sel.map(p=>chaveCidade(cidadeDoPosto(p,cand))).filter(Boolean));
+    /* Direção da cadeia: base → cidade foco. Cidade nova em direção de
+       volta para a base (lado oposto) não entra, mesmo com desvio pequeno
+       por estar perto da base — a cadeia avança a partir do foco. */
+    const focoCentro=daFoco.length?centroide(daFoco):null;
+    const dirFoco=focoCentro?{lat:focoCentro.lat-start.lat,lng:focoCentro.lng-start.lng}:null;
+    const foraDoCaminho=p=>{
+      if(!dirFoco||obrig.has(p.id))return false;
+      const chave=chaveCidade(cidadeDoPosto(p,cand));
+      if(!chave||chave===focoChave||cidadesCadeia.has(chave))return false;
+      const w={lat:p.lat-focoCentro.lat,lng:p.lng-focoCentro.lng};
+      const dot=w.lat*dirFoco.lat+w.lng*dirFoco.lng;
+      const mag=Math.hypot(w.lat,w.lng)*Math.hypot(dirFoco.lat,dirFoco.lng);
+      return mag>0&&dot<-0.25*mag;
+    };
+    const avalia=p=>{
+      const total=ordenarProximidade([...sel,p],start).totalKm;
+      const desvio=total-totalAtual;
+      const chave=chaveCidade(cidadeDoPosto(p,cand));
+      const naCadeia=!!chave&&cidadesCadeia.has(chave);
+      const distPercurso=Math.min(haversineKm(start,p),...sel.map(q=>haversineKm(q,p)));
+      const horas=tempoEstimadoH(total,sel.length+1,tempo);
+      return{p,total,desvio,naCadeia,distPercurso,horas,
+        custo:desvio-Math.min(140,bonus(p))*0.06-(naCadeia?8:0)-(chave&&chave===focoChave?4:0)-(obrig.has(p.id)?10000:0)};
+    };
+    const limiteDesvio=maxDesvio*(1+relaxou);
+    let avaliados=rest.map(avalia).filter(a=>
+      !(kmMax>0&&a.total>kmMax)&&
+      (a.horas<=tempo.horasDia||obrig.has(a.p.id))&&
+      !foraDoCaminho(a.p)&&
+      (a.naCadeia||obrig.has(a.p.id)||(a.desvio<=limiteDesvio&&a.distPercurso<=80*(1+relaxou))));
+    if(!avaliados.length){
+      /* Dia ainda bem vazio e só sobrou cidade mais distante: relaxa o
+         desvio uma vez, em vez de devolver um dia pela metade. */
+      if(relaxou<1&&horasAtual<tempo.horasDia*0.6){relaxou++;continue}
+      break;
+    }
+    avaliados.sort((a,b)=>a.custo-b.custo);
+    const escolhido=avaliados[0].p;
+    sel.push(escolhido);rest=rest.filter(p=>p.id!==escolhido.id);
   }
-  return ordenarProximidade(sel,start);
+  return anexarTempo(ordenarProximidade(sel,start),cand,tempo);
 }
 function planejarDia(postos,start,qtd,lastVisits,hoje,opts){
   hoje=hoje||new Date();opts=opts||{};
-  const kmMax=opts.kmMax!=null?opts.kmMax:150, raioKm=opts.raioKm!=null?opts.raioKm:45;
+  const kmMax=opts.kmMax!=null?opts.kmMax:350;
+  const tempo=opcoesTempo(opts);
+  const cidadeManual=opts.cidade||opts.regiao||"";
   let cand=postos.filter(p=>p.ativo!==false&&temLocalizacao(p));
   if(opts.excluirDemo)cand=cand.filter(p=>!p.demo);
   const suspeitos=detectarSuspeitos(cand,opts.bases);
   const idsSus=new Set(suspeitos.map(x=>x.id));
   const candOk=cand.filter(p=>opts.incluirSuspeitos||!idsSus.has(p.id)||
-    (opts.regiao&&chaveRegiao(regiaoDoPosto(p))===chaveRegiao(opts.regiao)));
-  const vazio=[];vazio.regiao="";vazio.totalKm=0;vazio.suspeitos=suspeitos;vazio.alertas=[];
+    (cidadeManual&&chaveCidade(cidadeDoPosto(p,cand))===chaveCidade(cidadeManual)));
+  const vazio=[];vazio.cidade="";vazio.regiao="";vazio.totalKm=0;vazio.cadeia=[];vazio.horas=0;vazio.suspeitos=suspeitos;vazio.alertas=[];
   if(!candOk.length||qtd<1)return vazio;
-  const foco=escolherRegiaoFoco(candOk,start,lastVisits,hoje,opts.regiao);
-  const elegiveis=elegiveisDaRegiao(candOk,foco,raioKm);
-  const itens=selecionarEconomico(elegiveis,start,qtd,lastVisits,hoje,kmMax);
-  itens.regiao=foco?foco.nome:"";
+  const foco=escolherCidadeFoco(candOk,start,lastVisits,hoje,cidadeManual);
+  const itens=completarPercurso(candOk,start,qtd,lastVisits,hoje,kmMax,
+    {cidadeFoco:foco?foco.nome:"",scoreExtra:opts.scoreExtra,...tempo});
+  itens.cidade=foco?foco.nome:"";itens.regiao=itens.cidade;
   itens.totalKm=totalItens(itens,start);itens.retornoKm=itens.retornoKm||0;
   itens.suspeitos=suspeitos.filter(x=>!itens.some(i=>i.posto.id===x.id));
-  itens.foraDaRegiao=candOk.length-elegiveis.length;
   itens.alertas=[];
-  if(kmMax>0&&itens.totalKm>kmMax)itens.alertas.push("KM estimado ("+Math.round(itens.totalKm)+" km) acima do limite do dia ("+kmMax+" km) — a região foco está longe da partida.");
-  if(itens.length<Math.min(qtd,elegiveis.length))itens.alertas.push("Rota com menos postos para não passar do limite de "+kmMax+" km/dia.");
+  if(itens.cadeia&&itens.cadeia.length>1)itens.alertas.push("Percurso em cadeia: "+itens.cadeia.join(" → ")+", sem voltar à base no meio.");
+  if(itens.horas>tempo.horasDia)itens.alertas.push("Tempo estimado ("+itens.horas.toFixed(1).replace(".",",")+"h) acima do dia de "+tempo.horasDia+"h — a cidade foco está longe da base ou há posto obrigatório.");
+  if(kmMax>0&&itens.totalKm>kmMax)itens.alertas.push("KM estimado ("+Math.round(itens.totalKm)+" km) acima do limite do dia ("+kmMax+" km) — a cidade foco está longe da base.");
+  if(itens.length<Math.min(qtd,candOk.length)&&itens.horas<tempo.horasDia*0.85)itens.alertas.push("Dia não encheu as "+tempo.horasDia+"h: faltou posto próximo no caminho da cadeia (ou bateu no limite de "+kmMax+" km/dia).");
   return itens;
 }
 function distribuirSemana(postos,start,porDia,lastVisits,segunda,opts){
   opts=opts||{};
-  const kmMax=opts.kmMax!=null?opts.kmMax:150, raioKm=opts.raioKm!=null?opts.raioKm:45;
+  const kmMax=opts.kmMax!=null?opts.kmMax:350;
+  const tempo=opcoesTempo(opts);
   let ativos=postos.filter(p=>p.ativo!==false&&temLocalizacao(p));
   if(opts.excluirDemo)ativos=ativos.filter(p=>!p.demo);
   const suspeitos=detectarSuspeitos(ativos,opts.bases);
   const idsSus=new Set(suspeitos.map(x=>x.id));
   if(!opts.incluirSuspeitos)ativos=ativos.filter(p=>!idsSus.has(p.id));
   const needs={},diasDe={};ativos.forEach(p=>{needs[p.id]=Math.min(7,Math.max(1,p.freq||1));diasDe[p.id]=[]});
-  const dias=[],usoRegiao={};let regiaoOntem="";
-  for(let d=0;d<7;d++){
+  const totalNeeds=ativos.reduce((s,p)=>s+needs[p.id],0);
+  const maxFreq=ativos.reduce((m,p)=>Math.max(m,needs[p.id]),0);
+  /* Dias ativos: o bastante para dias CHEIOS de trabalho (enchendo as
+     horas do dia em cadeia de cidades) e para espaçar quem precisa de
+     várias visitas; espalhados seg–dom. */
+  const diasAtivosN=totalNeeds?Math.min(7,Math.max(Math.ceil(totalNeeds/Math.max(1,porDia)),maxFreq)):0;
+  const indicesAtivos=[];
+  for(let i=0;i<diasAtivosN;i++)indicesAtivos.push(diasAtivosN===1?0:Math.round(i*6/(diasAtivosN-1)));
+  const dias=Array.from({length:7},(_,d)=>{
+    const data=new Date(segunda);data.setDate(data.getDate()+d);
+    return{data:data.toISOString().slice(0,10),itens:[],totalKm:0,retornoKm:0,cidade:"",regiao:"",cadeia:[],horas:0,alertaKm:false,alertaHoras:false};
+  });
+  let cidadeOntem="";
+  indicesAtivos.forEach((d,ordemDia)=>{
     const data=new Date(segunda);data.setDate(data.getDate()+d);
     const restantes=ativos.reduce((s,p)=>s+needs[p.id],0);
-    const diasRestantes=7-d;
-    /* Meta do dia balanceada: espalha as visitas pelos 7 dias em vez de
-       encher seg–qua e deixar sex/sáb/dom vazios. */
-    let meta=restantes?Math.min(porDia,Math.ceil(restantes/diasRestantes)):0;
-    const minimoHoje=restantes-porDia*(diasRestantes-1);   // não deixar impossível depois
-    if(minimoHoje>meta)meta=Math.min(porDia,minimoHoje);
-    const cand=ativos.filter(p=>needs[p.id]>0);
-    let itens=[],foco=null;
-    if(cand.length&&meta>0){
-      const grupos=agruparRegioes(cand);let bs=-1e18;
-      grupos.forEach(g=>{
-        const needsReg=g.postos.reduce((s,p)=>s+needs[p.id],0);
-        const capacidade=Math.min(meta,g.postos.length);
-        const uMax=Math.max(...g.postos.map(p=>urgencia(p,lastVisits[p.id],data)-diasDe[p.id].length*6));
-        const dist=start&&g.centro?haversineKm(start,g.centro):0;
-        /* Região com muita visita pendente entra mais dias; alterna de um dia
-           para o outro; região longe da base não é punida a ponto de nunca ir. */
-        let score=needsReg*12+uMax*0.4+capacidade*8-(meta-capacidade)*18
-          -(usoRegiao[g.chave]||0)*20-(g.chave===regiaoOntem?85:0)-dist*0.22;
-        if(needsReg>porDia*(diasRestantes-1))score+=120;              // precisa começar hoje
-        if(diasRestantes<=Math.ceil(needsReg/Math.max(1,meta)))score+=40;
-        if(score>bs){bs=score;foco=g}
+    if(!restantes)return;
+    const diasRestantes=diasAtivosN-ordemDia;
+    /* O dia enche até perto das horas de trabalho (cadeia de cidades);
+       porDia é só o teto de postos. Quem precisa de visita em dias
+       seguintes fica para lá pela frequência/espaçamento. */
+    const meta=porDia;
+    const cand=ativos.filter(p=>needs[p.id]>0&&!diasDe[p.id].includes(d));
+    if(!cand.length||meta<1)return;
+    const scoreExtra=p=>{
+      const ds=diasDe[p.id],ultimo=ds.length?ds[ds.length-1]:-99,gap=d-ultimo;
+      return needs[p.id]*12-ds.length*10-(gap===1?160:gap===2?45:0);
+    };
+    /* Testa cada cidade como foco e fica com o dia mais cheio e econômico. */
+    /* Posto que precisa entrar hoje para ainda cumprir a frequência nos
+       dias ativos que restam é obrigatório neste dia. */
+    const obrigatorios=cand.filter(p=>needs[p.id]>=diasRestantes).map(p=>p.id);
+    const cidades=[...new Set(cand.map(p=>cidadeDoPosto(p,ativos)).filter(Boolean))];
+    let melhor=null,bs=-1e18;
+    (cidades.length?cidades:[""]).forEach(cidade=>{
+      const itens=completarPercurso(cand,start,meta,lastVisits,data,kmMax,{cidadeFoco:cidade,scoreExtra,obrigatorios,...tempo});
+      if(!itens.length)return;
+      const urg=itens.reduce((s,i)=>s+urgencia(i.posto,lastVisits[i.posto.id],data),0);
+      const repetidoOntem=itens.filter(i=>diasDe[i.posto.id].includes(d-1)).length;
+      const score=itens.length*1000+itens.filter(i=>obrigatorios.includes(i.posto.id)).length*5000+Math.min(itens.horas||0,tempo.horasDia)*80-repetidoOntem*350+urg*0.2-itens.totalKm*1.2-(cidade&&chaveCidade(cidade)===cidadeOntem?60:0);
+      if(score>bs){bs=score;melhor={cidade,itens}}
+    });
+    if(!melhor)return;
+    melhor.itens.forEach(i=>{needs[i.posto.id]--;diasDe[i.posto.id].push(d)});
+    dias[d].itens=melhor.itens;dias[d].cidade=melhor.cidade;dias[d].regiao=melhor.cidade;
+    dias[d].totalKm=totalItens(melhor.itens,start);dias[d].retornoKm=melhor.itens.retornoKm||0;
+    dias[d].cadeia=melhor.itens.cadeia||[];dias[d].horas=melhor.itens.horas||0;
+    dias[d].alertaKm=kmMax>0&&dias[d].totalKm>kmMax;
+    dias[d].alertaHoras=dias[d].horas>tempo.horasDia;
+    if(melhor.cidade)cidadeOntem=chaveCidade(melhor.cidade);
+  });
+  /* Rearranjo: nenhum posto devido fica de fora se couber em algum dia —
+     encaixa pelo menor desvio de KM, abrindo dia novo se precisar. */
+  let guard=0;
+  while(ativos.some(p=>needs[p.id]>0)&&guard++<200){
+    let melhorEncaixe=null,bc=1e18;
+    ativos.filter(p=>needs[p.id]>0).forEach(p=>{
+      dias.forEach((dia,d)=>{
+        if(diasDe[p.id].includes(d)||dia.itens.length>=porDia)return;
+        const atuais=dia.itens.map(i=>i.posto);
+        const total=ordenarProximidade([...atuais,p],start).totalKm;
+        if(kmMax>0&&total>kmMax&&atuais.length)return;
+        if(atuais.length&&tempoEstimadoH(total,atuais.length+1,tempo)>tempo.horasDia)return;
+        const desvio=total-(dia.totalKm||0);
+        const ultimo=diasDe[p.id].length?diasDe[p.id][diasDe[p.id].length-1]:-99;
+        const custo=desvio+(d-ultimo===1?80:0)+(atuais.length?0:25);
+        if(custo<bc){bc=custo;melhorEncaixe={p,d,total}}
       });
-      const elegiveis=elegiveisDaRegiao(cand,foco,raioKm);
-      itens=selecionarEconomico(elegiveis,start,meta,lastVisits,data,kmMax,p=>{
-        const ds=diasDe[p.id],ultimo=ds.length?ds[ds.length-1]:-99,gap=d-ultimo;
-        return needs[p.id]*10-ds.length*16-(gap===1?70:gap===2?28:0);
-      });
-    }
-    itens.forEach(i=>{needs[i.posto.id]--;diasDe[i.posto.id].push(d)});
-    if(foco&&itens.length){usoRegiao[foco.chave]=(usoRegiao[foco.chave]||0)+1;regiaoOntem=foco.chave}
-    const totalKm=totalItens(itens,start);
-    dias.push({data:data.toISOString().slice(0,10),itens,totalKm,retornoKm:itens.retornoKm||0,
-      regiao:foco&&itens.length?foco.nome:"",
-      alertaKm:kmMax>0&&totalKm>kmMax});
+    });
+    if(!melhorEncaixe)break;
+    const{p,d}=melhorEncaixe;
+    const postosDia=[...dias[d].itens.map(i=>i.posto),p];
+    dias[d].itens=ordenarProximidade(postosDia,start);
+    if(!dias[d].cidade){dias[d].cidade=cidadeDoPosto(p,ativos);dias[d].regiao=dias[d].cidade}
+    anexarTempo(dias[d].itens,ativos,tempo);
+    dias[d].totalKm=totalItens(dias[d].itens,start);dias[d].retornoKm=dias[d].itens.retornoKm||0;
+    dias[d].cadeia=dias[d].itens.cadeia||dias[d].cadeia;
+    if(dias[d].cadeia.length)dias[d].cidade=dias[d].cadeia[0],dias[d].regiao=dias[d].cidade;
+    dias[d].horas=dias[d].itens.horas||0;
+    dias[d].alertaKm=kmMax>0&&dias[d].totalKm>kmMax;
+    dias[d].alertaHoras=dias[d].horas>tempo.horasDia;
+    needs[p.id]--;diasDe[p.id].push(d);
   }
   dias.suspeitos=suspeitos;
-  dias.semVisita=ativos.filter(p=>needs[p.id]>0).map(p=>({id:p.id,nome:p.nome,regiao:regiaoDoPosto(p),faltam:needs[p.id]}));
+  dias.semVisita=ativos.filter(p=>needs[p.id]>0).map(p=>({id:p.id,nome:p.nome,
+    cidade:cidadeDoPosto(p,ativos)||"cidade a escolher",
+    regiao:cidadeDoPosto(p,ativos)||"cidade a escolher",faltam:needs[p.id]}));
   return dias;
 }
-window.PJRotasCore={haversineKm,parseCoords,coordsOk,classifyLocationInput,extrairEndereco,extrairNomeCompartilhado,montarConsultasEndereco,precisaoResultado,buscarEmCascata,temLocalizacao,urgencia,ordenarProximidade,planejarDia,distribuirSemana,chaveRegiao,extrairRegiaoDoEndereco,regiaoDoPosto,centroide,agruparRegioes,detectarSuspeitos,doisOpt,escolherRegiaoFoco,regiaoInvalida,BASE_PADRAO};
+window.PJRotasCore={haversineKm,parseCoords,coordsOk,classifyLocationInput,extrairEndereco,extrairNomeCompartilhado,montarConsultasEndereco,precisaoResultado,buscarEmCascata,temLocalizacao,urgencia,ordenarProximidade,planejarDia,distribuirSemana,completarPercurso,chaveCidade,chaveRegiao,extrairCidadeDoEndereco,extrairRegiaoDoEndereco,cidadeDoPosto,regiaoDoPosto,inferirCidade,centroide,agruparCidades,agruparRegioes,detectarSuspeitos,doisOpt,escolherCidadeFoco,escolherRegiaoFoco,cidadeInvalida,regiaoInvalida,opcoesTempo,tempoEstimadoH,cadeiaCidades,anexarTempo,BASE_PADRAO};
 /* ===== Estado ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -440,6 +573,17 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const hojeISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtData=iso=>iso?iso.split("-").reverse().join("/"):"—";
 const fmtKm=km=>km<1?Math.round(km*1000)+" m":km.toFixed(1).replace(".",",")+" km";
+const fmtHoras=h=>{if(h==null||!isFinite(h))return"—";const t=Math.round(h*60);return Math.floor(t/60)+"h"+String(t%60).padStart(2,"0")};
+function cadeiaDaRota(r){if(r&&Array.isArray(r.cadeia)&&r.cadeia.length)return r.cadeia;const c=cidadeDaRota(r);return c?[c]:[]}
+function lerTempo(prefixo){const g=id=>parseFloat(document.getElementById(prefixo+id).value);
+  const t={horasDia:Math.min(16,Math.max(1,g("horas")||DB.cfg.horasDia||12)),
+    tempoVisitaMin:Math.min(240,Math.max(5,g("visita")||DB.cfg.tempoVisitaMin||40)),
+    velocidadeKmh:Math.min(120,Math.max(10,g("vel")||DB.cfg.velocidadeKmh||45))};
+  DB.cfg.horasDia=t.horasDia;DB.cfg.tempoVisitaMin=t.tempoVisitaMin;DB.cfg.velocidadeKmh=t.velocidadeKmh;return t}
+function camposTempoHtml(prefixo){return `<div class="grid g2">
+    <div><label>Dia de trabalho (horas)</label><input type="number" id="${prefixo}horas" value="${DB.cfg.horasDia}" min="1" max="16" step="0.5"></div>
+    <div><label>Tempo por visita (min)</label><input type="number" id="${prefixo}visita" value="${DB.cfg.tempoVisitaMin}" min="5" max="240" step="5"></div></div>
+    <div><label>Velocidade média no deslocamento (km/h)</label><input type="number" id="${prefixo}vel" value="${DB.cfg.velocidadeKmh}" min="10" max="120" step="5"></div>`}
 const DIAS=["segunda","terça","quarta","quinta","sexta","sábado","domingo"];
 function segundaDaSemana(iso){const d=new Date(iso+"T12:00:00");const dow=(d.getDay()+6)%7;d.setDate(d.getDate()-dow);return d}
 function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return "h"+h.toString(36)}
@@ -447,13 +591,22 @@ let DB;
 function normalizarDB(){
   DB.users=DB.users||[];DB.postos=DB.postos||[];DB.bases=DB.bases||[];DB.rotas=DB.rotas||[];
   DB.cfg=DB.cfg||{raioPadrao:200};DB.cfg.raioPadrao=DB.cfg.raioPadrao||200;
-  DB.cfg.kmMaxDia=DB.cfg.kmMaxDia||150;DB.cfg.raioRegiaoKm=DB.cfg.raioRegiaoKm||45;
-  /* Migração: região errada salva antes ("Região Sudeste", estado, país)
-     vira a cidade extraída do endereço. */
+  DB.cfg.kmMaxDia=DB.cfg.kmMaxDia||350;DB.cfg.raioRegiaoKm=DB.cfg.raioRegiaoKm||45;
+  /* v1.4.0: dia de trabalho em cadeia de cidades. O teto antigo de
+     150 km/dia não combinava com um dia de 12h encadeando cidades
+     vizinhas — sobe uma vez para 350 (editável em Planejar/Configuração). */
+  if(!DB.cfg.v14){if(DB.cfg.kmMaxDia===150)DB.cfg.kmMaxDia=350;DB.cfg.v14=true}
+  DB.cfg.horasDia=Math.min(16,Math.max(1,DB.cfg.horasDia||12));
+  DB.cfg.tempoVisitaMin=Math.min(240,Math.max(5,DB.cfg.tempoVisitaMin||40));
+  DB.cfg.velocidadeKmh=Math.min(120,Math.max(10,DB.cfg.velocidadeKmh||45));
+  /* Migração v1.3.0: escala por CIDADE. Campo antigo "regiao" vira cidade
+     (endereço manda; sem cidade, infere pela coordenada mais próxima). */
   DB.postos.forEach(p=>{
-    if(p.demo){p.regiao="Demonstração";return}
-    if(regiaoInvalida(p.regiao))p.regiao=extrairRegiaoDoEndereco(p.endereco);
+    if(p.demo){p.cidade="Demonstração";p.regiao="Demonstração";return}
+    const inf=inferirCidade(p,DB.postos);
+    p.cidade=inf.cidade;p.cidadeInferida=!!inf.inferida;p.regiao=inf.cidade;
   });
+  DB.rotas.forEach(r=>{if(!r.cidade&&r.regiao&&!cidadeInvalida(r.regiao))r.cidade=r.regiao});
   /* Base padrão (Shopping Buriti) sempre cadastrada e como partida/retorno. */
   let padrao=DB.bases.find(b=>b.id===DB.cfg.basePadraoId)||DB.bases.find(b=>b.padrao);
   if(!padrao){
@@ -565,6 +718,7 @@ function fecharSheet(){$("#modal").classList.remove("on")}
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")fecharSheet()});
 /* ===== Painel ===== */
 function rotaDoDia(data){return DB.rotas.filter(r=>r.data===data).sort((a,b)=>b.criadoEm-a.criadoEm)[0]}
+function cidadeDaRota(r){const c=(r&&(r.cidade||r.regiao))||"";return cidadeInvalida(c)?"":c}
 function renderPainel(){
   const hoje=hojeISO(),rota=rotaDoDia(hoje);
   const seg=segundaDaSemana(hoje),fim=new Date(seg);fim.setDate(fim.getDate()+6);
@@ -583,7 +737,7 @@ function renderPainel(){
   ${bannerDemoHtml()}${cardSuspeitosHtml()}
   ${rota?`<div class="card"><h2>🗺️ Rota de hoje — ${esc(rota.supervisorNome)}</h2>
     <div class="progress"><i style="width:${rota.itens.length?Math.round(feitos/rota.itens.length*100):0}%"></i></div>
-    <p class="mut">${feitos} de ${rota.itens.length} postos${rota.regiao?" · região <b>"+esc(rota.regiao)+"</b>":""} · ≈ ${fmtKm(rota.totalKm)} estimados (linha reta)</p>
+    <p class="mut">${feitos} de ${rota.itens.length} postos${cadeiaDaRota(rota).length?" · 📍 <b>"+esc(cadeiaDaRota(rota).join(" → "))+"</b>":""} · ≈ ${fmtKm(rota.totalKm)} estimados (linha reta)${rota.horasEstimadas?" · ⏱️ ≈ "+fmtHoras(rota.horasEstimadas)+" de trabalho":""}</p>
     <div class="btnrow"><button class="btn am" onclick="ir('rota')">Abrir rota do dia</button>
     <a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="${mapsRota(rota)}">🧭 Rota no Google Maps</a></div></div>`
   :`<div class="card"><h2>🗺️ Nenhuma rota para hoje</h2><p class="mut">Planeje a rota do dia ou distribua os postos pela semana inteira — o sistema escolhe por proximidade, prioridade e tempo sem visita.</p>
@@ -608,9 +762,9 @@ function renderRota(){
   if(!rota){html+=`<div class="card"><p class="mut">Nenhuma rota planejada para ${fmtData(rotaSelData)}.</p>
     <div class="btnrow"><button class="btn am" onclick="ir('planejar')">🧭 Planejar esta rota</button></div></div>`;$("#main").innerHTML=html;return}
   const feitos=rota.itens.filter(i=>i.checkin).length;
-  html+=`<div class="card"><h2>${esc(rota.supervisorNome)}${rota.regiao?" · 📍 "+esc(rota.regiao):""} · partida: ${esc(rota.start.nome)}</h2>
+  html+=`<div class="card"><h2>${esc(rota.supervisorNome)}${cadeiaDaRota(rota).length?" · 📍 "+esc(cadeiaDaRota(rota).join(" → ")):""} · partida: ${esc(rota.start.nome)}</h2>
     <div class="progress"><i style="width:${rota.itens.length?Math.round(feitos/rota.itens.length*100):0}%"></i></div>
-    <p class="mut">${feitos}/${rota.itens.length} visitados · ≈ ${fmtKm(rota.totalKm)} no total (estimativa em linha reta — a rua pode ser mais longa)</p>
+    <p class="mut">${feitos}/${rota.itens.length} visitados · ≈ ${fmtKm(rota.totalKm)} no total (estimativa em linha reta — a rua pode ser mais longa)${rota.horasEstimadas?" · ⏱️ ≈ <b>"+fmtHoras(rota.horasEstimadas)+"</b> de trabalho ("+rota.itens.length+" visita(s) de "+(rota.tempoVisitaMin||40)+" min + deslocamento a "+(rota.velocidadeKmh||45)+" km/h)":""}</p>
     <div class="btnrow"><a class="btn am" style="text-decoration:none" target="_blank" rel="noopener" href="${mapsRota(rota)}">🧭 Rota completa no Google Maps</a>
     <button class="btn ghost" onclick="resumoWhatsApp('${rota.id}')">💬 Resumo WhatsApp</button>
     ${user().perfil==="admin"?`<button class="btn bad sm" onclick="excluirRota('${rota.id}')">Excluir rota</button>`:""}</div></div>
@@ -684,7 +838,7 @@ function desfazerCheckin(rotaId,idx){const rota=DB.rotas.find(r=>r.id===rotaId);
 function resumoWhatsApp(rotaId){
   const rota=DB.rotas.find(r=>r.id===rotaId);
   const linhas=rota.itens.map((i,idx)=>{const p=postoById(i.postoId);return (i.checkin?"✅":"⬜")+" "+(idx+1)+". "+(p?p.nome:"?")+(i.checkin?" — "+new Date(i.checkin.hora).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+(i.checkin.semGps?" (sem GPS)":i.checkin.dentro?"":" ⚠️ fora do raio"):"")});
-  const txt="🗺️ *Rota "+fmtData(rota.data)+" — "+rota.supervisorNome+"*\n"+linhas.join("\n")+"\n≈ "+fmtKm(rota.totalKm)+" estimados · PJ Rotas";
+  const txt="🗺️ *Rota "+fmtData(rota.data)+" — "+rota.supervisorNome+"*\n"+(cadeiaDaRota(rota).length?"📍 "+cadeiaDaRota(rota).join(" → ")+"\n":"")+linhas.join("\n")+"\n≈ "+fmtKm(rota.totalKm)+" estimados"+(rota.horasEstimadas?" · ⏱️ ≈ "+fmtHoras(rota.horasEstimadas)+" de trabalho":"")+" · PJ Rotas";
   navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Resumo copiado! Cole no WhatsApp."),()=>prompt("Copie o resumo:",txt));
 }
 /* ===== Planejar ===== */
@@ -697,9 +851,9 @@ function opcoesPartida(){
   return h;
 }
 
-function regioesExistentes(){
+function cidadesExistentes(){
   const mapa=new Map();
-  DB.postos.filter(x=>x.ativo!==false).forEach(x=>{const n=regiaoDoPosto(x);mapa.set(chaveRegiao(n),n)});
+  DB.postos.filter(x=>x.ativo!==false&&!x.demo).forEach(x=>{const n=cidadeDoPosto(x,DB.postos);if(n)mapa.set(chaveCidade(n),n)});
   return[...mapa.values()].sort((a,b)=>a.localeCompare(b));
 }
 function temDemoEReal(){
@@ -718,7 +872,7 @@ function cardSuspeitosHtml(){
   const sus=suspeitosAtuais();if(!sus.length)return"";
   return `<div class="card" style="border:2px solid var(--bad)"><h2>⚠️ Coordenada suspeita (${sus.length})</h2>
     <p class="mut">Estes postos estão muito longe de todos os outros — provável erro de localização no cadastro (é isso que gera rota de centenas de km). Eles ficam <b>fora do planejamento automático</b> até conferir. Toque para corrigir (o melhor é “Usar minha localização” estando no posto):</p>
-    ${sus.map(x=>`<button class="row" onclick="formPosto('${x.id}')"><span class="grow"><b>${esc(x.nome)}</b><small>região: ${esc(x.regiao)} · posto mais próximo a ≈ ${x.distMaisProximoKm} km${x.distBaseKm!=null?" · base a ≈ "+x.distBaseKm+" km":""}</small></span><span class="badge bad">conferir</span></button>`).join("")}</div>`;
+    ${sus.map(x=>`<button class="row" onclick="formPosto('${x.id}')"><span class="grow"><b>${esc(x.nome)}</b><small>cidade: ${esc(x.cidade)} · posto mais próximo a ≈ ${x.distMaisProximoKm} km${x.distBaseKm!=null?" · base a ≈ "+x.distBaseKm+" km":""}</small></span><span class="badge bad">conferir</span></button>`).join("")}</div>`;
 }
 /* Se houver demo + real, pergunta antes: rota só com reais ou voltar. */
 function confirmarSemDemo(){
@@ -727,9 +881,9 @@ function confirmarSemDemo(){
   return confirm("Há "+t.demo+" posto(s) de DEMONSTRAÇÃO misturados com os reais.\n\nOK = gerar a rota SÓ com os postos reais.\nCancelar = voltar (remova a demonstração no Painel/Configuração).");
 }
 function excluirDemoNaRota(){const t=temDemoEReal();return t.demo>0&&t.real>0}
-function opcoesRegiao(){
-  const grupos=agruparRegioes(DB.postos.filter(x=>!(excluirDemoNaRota()&&x.demo)));
-  return `<option value="">🤖 Automática (pela partida e pelo posto mais atrasado)</option>`+
+function opcoesCidade(){
+  const grupos=agruparCidades(DB.postos.filter(x=>!(excluirDemoNaRota()&&x.demo))).filter(g=>!g.semCidade);
+  return `<option value="">🤖 Automática (cidade do posto mais atrasado)</option>`+
     grupos.sort((a,b)=>a.nome.localeCompare(b.nome))
       .map(g=>`<option value="${esc(g.nome)}">📍 ${esc(g.nome)} (${g.postos.length} posto(s))</option>`).join("");
 }
@@ -738,23 +892,25 @@ function renderPlanejar(){
   $("#main").innerHTML=`
   ${bannerDemoHtml()}${cardSuspeitosHtml()}
   <div class="card"><h2>🧭 Planejar rota do dia</h2>
-    <p class="mut">Um dia = <b>uma cidade/região</b>, saindo da <b>base</b> e voltando para ela (o KM inclui ida e retorno). Cidade vizinha só entra se estiver juntada na mesma Região/Cidade no cadastro. Dentro da região, escolhe por <b>tempo sem visita + prioridade + frequência</b> e ordena pelo caminho mais curto. Distâncias são estimativa em linha reta.</p>
+    <p class="mut">Percurso em <b>cadeia de cidades vizinhas</b>: localizada a <b>cidade foco</b>, o supervisor segue para as cidades vizinhas no caminho (ex.: Holambra → Jaguariúna → Valinhos), sempre pelo <b>menor desvio</b>, <b>enchendo o dia de trabalho</b> sem voltar à base no meio. Sai da <b>base</b> e só volta no fim (KM inclui ida e retorno). Distâncias são estimativa em linha reta.</p>
     <label>Supervisor</label><select id="pl_sup">${sups.map(u=>`<option value="${u.id}" ${u.id===user().id?"selected":""}>${esc(u.nome)}</option>`).join("")}</select>
     <label>Data</label><input type="date" id="pl_data" value="${hojeISO()}">
     <label>Base de saída e retorno</label><select id="pl_partida">${opcoesPartida()}</select>
-    <label>Região foco do dia</label><select id="pl_regiao">${opcoesRegiao()}</select>
-    <div class="grid g2"><div><label>Quantos postos neste dia?</label><input type="number" id="pl_qtd" value="4" min="1" max="30"></div>
-    <div><label>KM máximo do dia (economia)</label><input type="number" id="pl_kmmax" value="${DB.cfg.kmMaxDia}" min="0" max="2000"></div></div>
+    <label>Cidade foco do dia</label><select id="pl_cidade">${opcoesCidade()}</select>
+    <div class="grid g2"><div><label>Máximo de postos no dia (limite)</label><input type="number" id="pl_qtd" value="12" min="1" max="30"></div>
+    <div><label>KM máximo do dia (economia, 0 = sem limite)</label><input type="number" id="pl_kmmax" value="${DB.cfg.kmMaxDia}" min="0" max="2000"></div></div>
+    ${camposTempoHtml("pl_")}
     <div class="err" id="pl_err"></div>
     <div class="btnrow"><button class="btn am" onclick="gerarRotaDia()">Gerar rota do dia</button></div>
   </div>
   <div class="card"><h2>📅 Distribuir a semana toda</h2>
-    <p class="mut">Distribui <b>segunda a domingo</b> de verdade: <b>uma cidade/região por dia</b>, alternando as regiões e espalhando as visitas pelos 7 dias (sem encher o começo da semana e deixar o fim vazio), saindo da base e voltando para ela todo dia, respeitando a frequência de cada posto e o KM máximo por dia.</p>
+    <p class="mut">Distribui <b>segunda a domingo</b> com <b>dias cheios de trabalho</b>: cada dia é um <b>percurso em cadeia de cidades vizinhas</b> (menor desvio, sem voltar à base no meio), enchendo as horas do dia e respeitando a frequência de cada posto — sem dia com 1 posto desperdiçando viagem.</p>
     <label>Supervisor</label><select id="ps_sup">${sups.map(u=>`<option value="${u.id}" ${u.id===user().id?"selected":""}>${esc(u.nome)}</option>`).join("")}</select>
     <label>Semana de (qualquer dia dela)</label><input type="date" id="ps_data" value="${hojeISO()}">
     <label>Base de saída e retorno</label><select id="ps_partida">${opcoesPartida()}</select>
-    <div class="grid g2"><div><label>Postos por dia (máximo)</label><input type="number" id="ps_qtd" value="4" min="1" max="30"></div>
-    <div><label>KM máximo por dia</label><input type="number" id="ps_kmmax" value="${DB.cfg.kmMaxDia}" min="0" max="2000"></div></div>
+    <div class="grid g2"><div><label>Máximo de postos por dia (limite)</label><input type="number" id="ps_qtd" value="12" min="1" max="30"></div>
+    <div><label>KM máximo por dia (0 = sem limite)</label><input type="number" id="ps_kmmax" value="${DB.cfg.kmMaxDia}" min="0" max="2000"></div></div>
+    ${camposTempoHtml("ps_")}
     <div class="err" id="ps_err"></div>
     <div class="btnrow"><button class="btn am" onclick="gerarSemana()">Gerar semana completa</button></div>
     <div id="ps_preview"></div>
@@ -766,11 +922,13 @@ function resolverPartida(selId,errId,cb){
   getPos(pos=>cb({nome:"Minha localização",lat:pos.lat,lng:pos.lng}),
     msg=>{const e=$(errId);e.textContent=msg+" Ou cadastre uma base em Configuração e escolha ela como partida.";e.style.display="block"});
 }
-function salvarRota(data,supId,start,itens,regiao){
+function salvarRota(data,supId,start,itens,cidade){
   const sup=DB.users.find(u=>u.id===supId);
   const rota={id:uid(),data,supervisorId:supId,supervisorNome:sup?sup.nome:"",start,
     itens:itens.map(i=>({postoId:i.posto.id,distTrecho:i.distTrecho})),
-    totalKm:totalItens(itens,start),retornoKm:itens.retornoKm||0,regiao:regiao||itens.regiao||"",criadoEm:Date.now(),criadoPor:assinatura()};
+    totalKm:totalItens(itens,start),retornoKm:itens.retornoKm||0,cidade:cidade||itens.cidade||"",regiao:cidade||itens.cidade||"",
+    cadeia:itens.cadeia||[],horasEstimadas:itens.horas||null,horasDia:DB.cfg.horasDia,tempoVisitaMin:DB.cfg.tempoVisitaMin,velocidadeKmh:DB.cfg.velocidadeKmh,
+    criadoEm:Date.now(),criadoPor:assinatura()};
   DB.rotas.push(rota);return rota;
 }
 function avisoPendentes(){const n=DB.postos.filter(p=>p.ativo!==false&&!temLocalizacao(p)).length;
@@ -780,14 +938,15 @@ function gerarRotaDia(){
   const excluirDemo=excluirDemoNaRota();
   if(!DB.postos.some(p=>p.ativo!==false&&temLocalizacao(p)&&!(excluirDemo&&p.demo))){const e=$("#pl_err");e.textContent="Nenhum posto ativo com localização para planejar. Complete a localização de pelo menos um posto (Postos → ⚠️ localização pendente).";e.style.display="block";return}
   resolverPartida("#pl_partida","#pl_err",start=>{
-    const data=$("#pl_data").value||hojeISO(),qtd=Math.max(1,parseInt($("#pl_qtd").value)||4);
-    const kmMax=Math.max(0,parseInt($("#pl_kmmax").value)||0),raioKm=DB.cfg.raioRegiaoKm||45;
-    DB.cfg.kmMaxDia=kmMax||DB.cfg.kmMaxDia;saveDB();
+    const data=$("#pl_data").value||hojeISO(),qtd=Math.max(1,parseInt($("#pl_qtd").value)||12);
+    const kmMax=Math.max(0,parseInt($("#pl_kmmax").value)||0);
+    const tempo=lerTempo("pl_");
+    DB.cfg.kmMaxDia=kmMax;saveDB();
     const itens=planejarDia(DB.postos,start,qtd,lastVisits(),new Date(data+"T12:00:00"),
-      {regiao:$("#pl_regiao").value||"",kmMax,raioKm,excluirDemo,bases:DB.bases});
-    if(!itens.length){const e=$("#pl_err");e.textContent="Não sobrou posto válido nessa região (confira coordenadas suspeitas e localização pendente). Escolha outra região foco ou corrija o cadastro.";e.style.display="block";return}
-    salvarRota(data,$("#pl_sup").value,start,itens,itens.regiao);saveDB();rotaSelData=data;ir("rota");
-    let msg="Rota "+(itens.regiao||"")+" gerada: "+itens.length+" posto(s), ≈ "+fmtKm(itens.totalKm)+".";
+      {cidade:$("#pl_cidade").value||"",kmMax,excluirDemo,bases:DB.bases,...tempo});
+    if(!itens.length){const e=$("#pl_err");e.textContent="Não sobrou posto válido nessa cidade (confira coordenadas suspeitas e localização pendente). Escolha outra cidade foco ou corrija o cadastro.";e.style.display="block";return}
+    salvarRota(data,$("#pl_sup").value,start,itens,itens.cidade);saveDB();rotaSelData=data;ir("rota");
+    let msg="Rota "+(itens.cadeia&&itens.cadeia.length?itens.cadeia.join(" → "):itens.cidade||"")+" gerada: "+itens.length+" posto(s), ≈ "+fmtKm(itens.totalKm)+" · ⏱️ ≈ "+fmtHoras(itens.horas)+" de trabalho.";
     if(itens.alertas&&itens.alertas.length)msg+=" ⚠️ "+itens.alertas.join(" ");
     if(itens.suspeitos&&itens.suspeitos.length)msg+=" ⚠️ "+itens.suspeitos.length+" posto(s) com coordenada suspeita ficou(aram) fora — confira no Painel.";
     toast(msg+avisoPendentes());
@@ -800,16 +959,17 @@ function gerarSemana(){
   if(!DB.postos.some(p=>p.ativo!==false&&temLocalizacao(p)&&!(excluirDemo&&p.demo))){const e=$("#ps_err");e.textContent="Nenhum posto ativo com localização para planejar. Complete a localização de pelo menos um posto (Postos → ⚠️ localização pendente).";e.style.display="block";return}
   resolverPartida("#ps_partida","#ps_err",start=>{
     const seg=segundaDaSemana($("#ps_data").value||hojeISO());
-    const porDia=Math.max(1,parseInt($("#ps_qtd").value)||4);
-    const kmMax=Math.max(0,parseInt($("#ps_kmmax").value)||0),raioKm=DB.cfg.raioRegiaoKm||45;
-    DB.cfg.kmMaxDia=kmMax||DB.cfg.kmMaxDia;saveDB();
-    const dias=distribuirSemana(DB.postos,start,porDia,lastVisits(),seg,{kmMax,raioKm,excluirDemo,bases:DB.bases});
+    const porDia=Math.max(1,parseInt($("#ps_qtd").value)||12);
+    const kmMax=Math.max(0,parseInt($("#ps_kmmax").value)||0);
+    const tempo=lerTempo("ps_");
+    DB.cfg.kmMaxDia=kmMax;saveDB();
+    const dias=distribuirSemana(DB.postos,start,porDia,lastVisits(),seg,{kmMax,excluirDemo,bases:DB.bases,...tempo});
     semanaPreview={dias,start,supId:$("#ps_sup").value};
     $("#ps_preview").innerHTML=`<h3>Prévia da semana (confira e salve)</h3>`+dias.map((d,i)=>`
-      <div class="row"><span class="grow"><b>${DIAS[i]} · ${fmtData(d.data)}${d.regiao?" · 📍 "+esc(d.regiao):""}</b>
-      <small>${d.itens.length?d.itens.map(x=>esc(x.posto.nome)).join(" → "):"sem postos"}${d.itens.length?" · ≈ "+fmtKm(d.totalKm):""}${d.alertaKm?' <span class="badge bad">⚠️ acima de '+kmMax+' km/dia</span>':""}</small></span></div>`).join("")+
+      <div class="row"><span class="grow"><b>${DIAS[i]} · ${fmtData(d.data)}${d.cadeia&&d.cadeia.length?" · 📍 "+esc(d.cadeia.join(" → ")):""}</b>
+      <small>${d.itens.length?d.itens.map((x,idx)=>esc(x.posto.nome)+" ("+(idx===0?"base → ":"")+"≈ "+fmtKm(x.distTrecho)+")").join(" → ")+" → base (≈ "+fmtKm(d.retornoKm)+")":"sem postos"}${d.itens.length?" · <b>total ≈ "+fmtKm(d.totalKm)+"</b> · ⏱️ ≈ <b>"+fmtHoras(d.horas)+"</b> de trabalho":""}${d.alertaKm?' <span class="badge bad">⚠️ acima de '+kmMax+' km/dia</span>':""}${d.alertaHoras?' <span class="badge bad">⚠️ acima de '+tempo.horasDia+'h/dia</span>':""}</small></span></div>`).join("")+
       (dias.suspeitos&&dias.suspeitos.length?`<p class="mut">⚠️ Fora do planejamento por coordenada suspeita: ${dias.suspeitos.map(x=>esc(x.nome)).join(", ")}. Confira a localização deles.</p>`:"")+
-      (dias.semVisita&&dias.semVisita.length?`<p class="mut">ℹ️ Não couberam nesta semana (frequência/KM): ${dias.semVisita.map(x=>esc(x.nome)+" ("+esc(x.regiao)+")").join(", ")}.</p>`:"")+
+      (dias.semVisita&&dias.semVisita.length?`<p class="mut">ℹ️ Não couberam nesta semana (frequência/KM): ${dias.semVisita.map(x=>esc(x.nome)+" ("+esc(x.cidade)+")").join(", ")}.</p>`:"")+
       `<div class="btnrow"><button class="btn ok" onclick="salvarSemana()">Salvar semana</button></div>
        <p class="mut">Salvar substitui rotas ainda sem check-in dessas datas para este supervisor.${avisoPendentes()?"<br>⚠️"+avisoPendentes():""}</p>`;
   });
@@ -819,7 +979,7 @@ function salvarSemana(){
   const {dias,start,supId}=semanaPreview;
   dias.forEach(d=>{
     DB.rotas=DB.rotas.filter(r=>!(r.data===d.data&&r.supervisorId===supId&&!r.itens.some(i=>i.checkin)));
-    if(d.itens.length)salvarRota(d.data,supId,start,d.itens,d.regiao);
+    if(d.itens.length)salvarRota(d.data,supId,start,d.itens,d.cidade);
   });
   saveDB();semanaPreview=null;ir("semana");toast("Semana salva!");
 }
@@ -835,19 +995,19 @@ function renderPostos(){
 }
 function filtrarPostos(q){
   q=(q||"").toLowerCase();
-  const lista=DB.postos.filter(p=>!q||(p.nome+" "+(p.cliente||"")+" "+(p.endereco||"")+" "+regiaoDoPosto(p)).toLowerCase().includes(q))
+  const lista=DB.postos.filter(p=>!q||(p.nome+" "+(p.cliente||"")+" "+(p.endereco||"")+" "+cidadeDoPosto(p,DB.postos)).toLowerCase().includes(q))
     .sort((a,b)=>a.nome.localeCompare(b.nome));
   $("#po_lista").innerHTML=lista.length?lista.map(p=>{const d=diasSemVisita(p);return `
     <button class="row" onclick="abrirPosto('${p.id}')"><span class="grow"><b>${esc(p.nome)} ${p.ativo===false?'<span class="badge">inativo</span>':""} ${p.demo?'<span class="badge am">🧪 demonstração</span>':""} ${seloLocalizacao(p)}</b>
     <small>${esc(p.cliente||"")} ${esc(p.endereco||"")}</small>
-    <small>📍 ${esc(regiaoDoPosto(p))} · ${p.freq}x/semana · ${d===null?"nunca visitado":"última visita há "+d+" dia(s)"}</small></span>
+    <small>📍 ${cidadeDoPosto(p,DB.postos)?esc(cidadeDoPosto(p,DB.postos))+(p.cidadeInferida?" (pela coordenada)":""):'<span class="badge warn">⚠️ escolher cidade</span>'} · ${p.freq}x/semana · ${d===null?"nunca visitado":"última visita há "+d+" dia(s)"}</small></span>
     ${badgePrio(p)}</button>`}).join("")
   :`<p class="mut">Nenhum posto encontrado. Cadastre o primeiro com o botão acima.</p>`;
 }
 function abrirPosto(id){
   const p=postoById(id),d=diasSemVisita(p);
   abrirSheet(`<h2>📍 ${esc(p.nome)}</h2>
-    <p><b>Cliente:</b> ${esc(p.cliente||"—")}<br><b>Endereço:</b> ${esc(p.endereco||"—")}<br><b>Região/Cidade:</b> ${esc(regiaoDoPosto(p))}${p.demo?" (demonstração)":""}<br>${suspeitosAtuais().some(x=>x.id===p.id)?'<b style="color:var(--bad)">⚠️ Coordenada suspeita: muito longe dos outros postos — confira a localização.</b><br>':""}
+    <p><b>Cliente:</b> ${esc(p.cliente||"—")}<br><b>Endereço:</b> ${esc(p.endereco||"—")}<br><b>Cidade:</b> ${cidadeDoPosto(p,DB.postos)?esc(cidadeDoPosto(p,DB.postos))+(p.cidadeInferida?" (inferida pela coordenada mais próxima)":""):'<span class="badge warn">⚠️ escolher cidade</span> — toque em Editar e escolha num toque'}${p.demo?" (demonstração)":""}<br>${suspeitosAtuais().some(x=>x.id===p.id)?'<b style="color:var(--bad)">⚠️ Coordenada suspeita: muito longe dos outros postos — confira a localização.</b><br>':""}
     <b>Prioridade:</b> ${esc(p.prioridade)} · <b>Frequência:</b> ${p.freq}x/semana · <b>Raio de check-in:</b> ${p.raio||DB.cfg.raioPadrao} m<br>
     <b>Coordenadas:</b> ${temLocalizacao(p)?p.lat.toFixed(6)+", "+p.lng.toFixed(6)+(p.locPrecisao?" (precisão: "+esc(p.locPrecisao)+")":""):"⚠️ localização pendente — fora das rotas até completar"}<br>
     <b>Última visita:</b> ${d===null?"nunca":d+" dia(s) atrás"}${p.obs?"<br><b>Obs.:</b> "+esc(p.obs):""}</p>
@@ -868,12 +1028,12 @@ function formPosto(id){
   abrirSheet(`<h2>${id?"✏️ Editar posto":"＋ Novo posto"}</h2>
     <label>Nome do posto *</label><input id="fp_nome" value="${esc(p.nome)}" placeholder="Ex.: Condomínio Vista Alegre">
     <label>Cliente</label><input id="fp_cliente" value="${esc(p.cliente)}">
-    <label>Endereço</label><input id="fp_end" value="${esc(p.endereco)}" placeholder="Rua, número, bairro, cidade" onchange="autoRegiaoDoEndereco()">
-    <label>Região / Cidade (agrupa a rota do dia)</label>
-    <div style="display:flex;gap:8px"><select id="fp_regiao" style="flex:1">
-      <option value="">— automática pelo endereço —</option>
-      ${[...new Set([...regioesExistentes(),p.regiao||""].filter(Boolean))].map(r=>`<option value="${esc(r)}" ${chaveRegiao(r)===chaveRegiao(p.regiao||"")?"selected":""}>${esc(r)}</option>`).join("")}
-    </select><button class="btn ghost" type="button" onclick="novaRegiao()" title="Nova região">＋</button></div>
+    <label>Endereço</label><input id="fp_end" value="${esc(p.endereco)}" placeholder="Rua, número, bairro, cidade" onchange="autoCidadeDoEndereco()">
+    <label>Cidade do posto (escala da rota é por cidade)</label>
+    <div style="display:flex;gap:8px"><select id="fp_cidade" style="flex:1">
+      <option value="">— automática pelo endereço/coordenada —</option>
+      ${[...new Set([...cidadesExistentes(),cidadeDoPosto(p,DB.postos)||""].filter(Boolean))].map(r=>`<option value="${esc(r)}" ${chaveCidade(r)===chaveCidade(cidadeDoPosto(p,DB.postos)||"")?"selected":""}>${esc(r)}</option>`).join("")}
+    </select><button class="btn ghost" type="button" onclick="novaCidade()" title="Nova cidade">＋</button></div>
     <div class="grid g2"><div><label>Prioridade</label><select id="fp_prio">
       <option value="alta" ${p.prioridade==="alta"?"selected":""}>Alta</option>
       <option value="media" ${p.prioridade==="media"?"selected":""}>Média</option>
@@ -897,17 +1057,17 @@ function formPosto(id){
     <button class="btn ghost" onclick="fecharSheet()">Cancelar</button></div>
     <div class="btnrow"><button class="btn ghost sm" onclick="salvarPosto('${id||""}',true)">Salvar sem localização (pendente)</button></div>`);
 }
-function novaRegiao(){
-  const nome=(prompt("Nome da nova região/cidade (ex.: Itapira/Amparo):")||"").trim();
+function novaCidade(){
+  const nome=(prompt("Nome da cidade do posto (ex.: Mogi Guaçu):")||"").trim();
   if(!nome)return;
-  const sel=$("#fp_regiao"),op=document.createElement("option");
+  const sel=$("#fp_cidade"),op=document.createElement("option");
   op.value=nome;op.textContent=nome;sel.appendChild(op);sel.value=nome;
 }
-function autoRegiaoDoEndereco(){
-  const sel=$("#fp_regiao");if(!sel||sel.value)return;
-  const cidade=extrairRegiaoDoEndereco($("#fp_end").value);
+function autoCidadeDoEndereco(){
+  const sel=$("#fp_cidade");if(!sel||sel.value)return;
+  const cidade=extrairCidadeDoEndereco($("#fp_end").value);
   if(!cidade)return;
-  let op=[...sel.options].find(o=>chaveRegiao(o.value)===chaveRegiao(cidade));
+  let op=[...sel.options].find(o=>chaveCidade(o.value)===chaveCidade(cidade));
   if(!op){op=document.createElement("option");op.value=cidade;op.textContent=cidade;sel.appendChild(op)}
   sel.value=op.value;
 }
@@ -947,9 +1107,9 @@ function localizarPeloEnderecoAcima(){
 function aoEscolherPosto(r,prec){
   preencherCoords(parseFloat(r.lat),parseFloat(r.lon));fpPrecisao=prec?prec.rotulo:"";
   if(!$("#fp_end").value.trim())$("#fp_end").value=r.display_name;
-  const a=r.address||{},cidade=a.city||a.town||a.village||a.municipality||extrairRegiaoDoEndereco(r.display_name);
-  const sel=$("#fp_regiao");
-  if(cidade&&sel&&!sel.value){let op=[...sel.options].find(o=>chaveRegiao(o.value)===chaveRegiao(cidade));
+  const a=r.address||{},cidade=a.city||a.town||a.village||a.municipality||extrairCidadeDoEndereco(r.display_name);
+  const sel=$("#fp_cidade");
+  if(cidade&&sel&&!sel.value){let op=[...sel.options].find(o=>chaveCidade(o.value)===chaveCidade(cidade));
     if(!op){op=document.createElement("option");op.value=cidade;op.textContent=cidade;sel.appendChild(op)}
     sel.value=op.value}
 }
@@ -958,7 +1118,7 @@ function analisarLocalizacaoPosto(){
   $("#fp_geo_res").innerHTML="";
   if(cl.tipo==="vazio"){locMsg("#fp_loc_msg","");return cl}
   // Texto compartilhado: aproveita endereço/nome sem recopiar
-  if(cl.endereco&&$("#fp_end")&&!$("#fp_end").value.trim()){$("#fp_end").value=cl.endereco;autoRegiaoDoEndereco()}
+  if(cl.endereco&&$("#fp_end")&&!$("#fp_end").value.trim()){$("#fp_end").value=cl.endereco;autoCidadeDoEndereco()}
   if(cl.nome&&$("#fp_nome")&&!$("#fp_nome").value.trim())$("#fp_nome").value=cl.nome;
   if(cl.coords){preencherCoords(cl.coords.lat,cl.coords.lng);fpPrecisao="coordenadas (exata)";
     locMsg("#fp_loc_msg","✅ Coordenadas reconhecidas e preenchidas abaixo. Confira e salve o posto.",true);return cl}
@@ -1069,7 +1229,7 @@ function salvarPosto(id,pendente){
   if(lat!==null&&(lat<-90||lat>90||lng<-180||lng>180))return err("Latitude/longitude fora do intervalo válido (latitude −90 a 90, longitude −180 a 180). Confira se não trocou os dois números.");
   const freq=Math.min(7,Math.max(1,parseInt($("#fp_freq").value)||1));
   const dados={nome,cliente:$("#fp_cliente").value.trim(),endereco:$("#fp_end").value.trim(),
-    regiao:($("#fp_regiao")?$("#fp_regiao").value:"")||extrairRegiaoDoEndereco($("#fp_end").value.trim()),prioridade:$("#fp_prio").value,
+    cidade:($("#fp_cidade")?$("#fp_cidade").value:"")||extrairCidadeDoEndereco($("#fp_end").value.trim()),regiao:($("#fp_cidade")?$("#fp_cidade").value:"")||extrairCidadeDoEndereco($("#fp_end").value.trim()),cidadeInferida:false,prioridade:$("#fp_prio").value,
     freq,lat,lng,locPendente:lat===null,locPrecisao:lat===null?"":(fpPrecisao||"manual"),
     raio:Math.min(2000,Math.max(30,parseInt($("#fp_raio").value)||DB.cfg.raioPadrao)),
     ativo:$("#fp_ativo").value==="1",obs:$("#fp_obs").value.trim()};
@@ -1092,7 +1252,7 @@ function renderSemana(){
     rotas.forEach(r=>{const feitos=r.itens.filter(i=>i.checkin).length;
       html+=`<button class="row" onclick="rotaSelData='${iso}';ir('rota')"><span class="grow"><b>${esc(r.supervisorNome)}</b>
       <small>${r.itens.map(i=>{const p=postoById(i.postoId);return (i.checkin?"✅ ":"")+esc(p?p.nome:"?")}).join(" → ")}</small>
-      <small>${r.regiao?"📍 "+esc(r.regiao)+" · ":""}${feitos}/${r.itens.length} visitados · ≈ ${fmtKm(r.totalKm)}${r.totalKm>(DB.cfg.kmMaxDia||150)?' <span class="badge bad">⚠️ KM alto</span>':""}</small></span></button>`});
+      <small>${cadeiaDaRota(r).length?"📍 "+esc(cadeiaDaRota(r).join(" → "))+" · ":""}${feitos}/${r.itens.length} visitados · ≈ ${fmtKm(r.totalKm)}${r.horasEstimadas?" · ⏱️ ≈ "+fmtHoras(r.horasEstimadas):""}${DB.cfg.kmMaxDia>0&&r.totalKm>DB.cfg.kmMaxDia?' <span class="badge bad">⚠️ KM alto</span>':""}</small></span></button>`});
     html+=`</div>`;
   }
   $("#main").innerHTML=html;
@@ -1199,10 +1359,11 @@ function renderConfig(){
   <div class="card"><h2>⚙️ Configuração</h2>
     <label>Raio padrão de check-in (metros)</label>
     <input type="number" id="cf_raio" min="30" max="2000" value="${DB.cfg.raioPadrao}">
-    <label>KM máximo por dia (padrão, incluindo retorno à base)</label>
+    <label>KM máximo por dia (padrão, incluindo retorno à base; 0 = sem limite)</label>
     <input type="number" id="cf_kmmax" min="0" max="2000" value="${DB.cfg.kmMaxDia}">
-    <p class="mut">Um dia = uma cidade/região, saindo da base padrão e voltando para ela — economia de combustível.</p>
-    <div class="btnrow"><button class="btn" onclick="DB.cfg.raioPadrao=Math.min(2000,Math.max(30,parseInt(document.getElementById('cf_raio').value)||200));DB.cfg.kmMaxDia=Math.max(0,parseInt(document.getElementById('cf_kmmax').value)||150);saveDB();toast('Configuração salva.')">Salvar</button></div>
+    ${camposTempoHtml("cf_")}
+    <p class="mut">Percurso em <b>cadeia de cidades vizinhas</b> pelo menor desvio, enchendo o <b>dia de trabalho</b> (visitas + deslocamento) sem voltar à base no meio — economia de combustível e de viagem.</p>
+    <div class="btnrow"><button class="btn" onclick="DB.cfg.raioPadrao=Math.min(2000,Math.max(30,parseInt(document.getElementById('cf_raio').value)||200));DB.cfg.kmMaxDia=Math.max(0,parseInt(document.getElementById('cf_kmmax').value)||0);lerTempo('cf_');saveDB();toast('Configuração salva.')">Salvar</button></div>
     <h3>🏢 Bases (saída e retorno das rotas)</h3>
     <p class="mut">A <b>base padrão</b> já vem cadastrada (Shopping Buriti Mogi Guaçu) e é a partida/retorno de todas as rotas. Toque em <b>Editar</b> para mudar nome/localização, ou cadastre outra base e torne-a padrão.</p>
     ${DB.bases.map(b=>`<div class="row"><span class="grow"><b>${esc(b.nome)} ${b.id===DB.cfg.basePadraoId?'<span class="badge ok">base padrão</span>':""}</b><small>${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}</small></span>
@@ -1290,7 +1451,7 @@ function carregarDemo(){
     ["Hospital Regional (portaria)","Saúde Vida",0.020,-0.024,"alta",2],["Centro de Distribuição Leste","CD Leste",0.010,0.042,"baixa",1],
     ["Parque Industrial Oeste","Indústrias Oeste",-0.014,0.038,"media",2]];
   nomes.forEach(([nome,cliente,dla,dlo,prio,freq])=>DB.postos.push({id:uid(),nome,cliente,endereco:"(demonstração)",prioridade:prio,freq,
-    lat:base.lat+dla,lng:base.lng+dlo,raio:250,ativo:true,obs:"",demo:true,regiao:"Demonstração"}));
+    lat:base.lat+dla,lng:base.lng+dlo,raio:250,ativo:true,obs:"",demo:true,cidade:"Demonstração",regiao:"Demonstração"}));
   DB.bases.push({id:uid(),nome:"Base PJ (demonstração)",lat:base.lat,lng:base.lng,demo:true});
   saveDB();render();toast("Demonstração carregada: 9 postos fictícios. Vá em Planejar!");
 }
@@ -1306,10 +1467,11 @@ function renderAjuda(){
   const topicos=[
     ["🚀 Como funciona, em 1 minuto","1) Cadastre cada <b>posto</b> com a localização dele (GPS no local ou coordenadas). 2) Em <b>Planejar</b>, gere a rota do dia ou a <b>semana toda</b>: o sistema distribui os postos por proximidade, prioridade, frequência semanal e tempo sem visita. 3) Na rua, abra a <b>Rota do dia</b>, navegue pelo Maps/Waze e faça <b>check-in</b> em cada posto. 4) Acompanhe cobertura e pendências no Painel e nos Relatórios."],
     ["📍 Cadastrar posto","Em <b>Postos → Novo posto</b>: nome, cliente, endereço, prioridade e <b>quantas visitas por semana</b> ele precisa. Na localização: estando no posto, toque <b>“Usar minha localização”</b>; ou cole o <b>endereço</b>, as <b>coordenadas</b> ou o <b>link do Google Maps</b> (inclusive o link curto e o texto completo de compartilhamento do Maps/WhatsApp — nome, endereço e link juntos) e toque <b>“🔎 Buscar endereço”</b> — o campo reconhece sozinho e mostra o lugar encontrado para você confirmar. A busca de endereço precisa de internet e tenta em cascata (endereço completo → sem CEP → rua+número+cidade → rua+cidade → CEP → cidade), mostrando a <b>precisão</b> do que achou: se for só rua/bairro/cidade, use como referência e ajuste depois com o GPS no posto. Se o link curto não abrir (o navegador bloqueia ler o redirecionamento), toque <b>“📍 Localizar pelo endereço acima”</b> ou siga a instrução na tela: abrir o link no Maps → tocar e segurar o ponto → copiar as coordenadas que aparecem → colar. Se as coordenadas já estiverem preenchidas, a confirmação fica verde e é só salvar. Se não achar nada, toque <b>“Salvar sem localização (pendente)”</b>: o posto fica cadastrado com selo ⚠️, fora das rotas, até você completar a localização. O <b>raio</b> é a distância máxima para o check-in contar como “dentro” (padrão 200 m; posto grande pode pedir 300–500 m)."],
-    ["🧭 Planejar a rota do dia","Um dia = <b>uma região</b>. Escolha supervisor, data, <b>ponto de partida</b> (seu GPS ou uma base), a <b>região foco</b> (ou automática, pela partida e pelo posto mais atrasado), quantos postos e o <b>KM máximo do dia</b>. Só entram postos da <b>mesma cidade/região</b> — cidade vizinha só entra se estiver juntada na mesma Região/Cidade no cadastro; cidade distante fica para outro dia, economizando KM. A rota <b>sai da base padrão (Shopping Buriti Mogi Guaçu) e volta para ela</b>, e o KM do dia inclui esse retorno. Dentro da região, pega primeiro quem está <b>há mais tempo sem visita</b>, pesa <b>prioridade e frequência</b> e ordena pelo caminho mais curto."],
-    ["📍 Região/Cidade do posto","No cadastro do posto, a <b>Região/Cidade</b> é preenchida automática pelo endereço (ou pela busca no mapa) e pode ser trocada no dropdown — o botão <b>＋</b> cria uma região nova (ex.: juntar duas cidades vizinhas numa região só, tipo “Itapira/Amparo”). É a região que manda no agrupamento da rota."],
+    ["🧭 Planejar a rota do dia (cadeia de cidades)","Escolha supervisor, data, <b>base</b>, a <b>cidade foco</b> (ou automática, pela do posto mais atrasado), o limite de postos e o <b>KM máximo do dia</b>. Localizada a cidade, o percurso segue em <b>cadeia pelas cidades vizinhas no caminho</b> — ex.: foi para Holambra, já faz Jaguariúna; sobrou tempo, Valinhos, Campinas e até Jundiaí — sempre pelo <b>menor desvio</b>, sem pular para cidade longe fora do caminho e <b>sem voltar à base no meio</b>. A rota sai da <b>base padrão (Shopping Buriti Mogi Guaçu)</b> e só volta no fim; o KM inclui esse retorno."],
+    ["⏱️ Dia de trabalho de 12h","O sistema enche o dia até perto das <b>horas de trabalho</b> (padrão <b>12h</b>, configurável em Planejar/Configuração): soma o <b>tempo por visita</b> (padrão 40 min) de cada posto com o <b>deslocamento estimado</b> (KM ÷ <b>velocidade média</b>, padrão 45 km/h). A prévia e a rota mostram a <b>cadeia de cidades</b>, o KM e as <b>horas estimadas</b>. Se a sua visita costuma ser mais rápida/lenta, ajuste o tempo por visita; estrada boa/ruim, ajuste a velocidade."],
+    ["📍 Cidade do posto","No cadastro do posto, a <b>Cidade</b> é preenchida automática pelo endereço (ou pela busca no mapa) e pode ser trocada no dropdown — o botão <b>＋</b> cadastra uma cidade nova. Posto sem cidade no endereço ganha a cidade do posto conhecido mais próximo pela coordenada; se não der, aparece <b>⚠️ escolher cidade</b> para você escolher num toque. A escala da rota é <b>por cidade</b>, não por região."],
     ["⚠️ Coordenada suspeita e demonstração","Posto muito longe de todos os outros ganha selo <b>⚠️ coordenada suspeita</b> e fica <b>fora do planejamento automático</b> — quase sempre é localização errada no cadastro, e é o que gerava rota de centenas de km. Confira com “Usar minha localização” no posto. Postos da <b>demonstração</b> também não se misturam com os reais: o sistema avisa e pede para remover a demonstração."],
-    ["📅 Distribuir a semana","Gera <b>segunda a domingo</b> de uma vez, <b>uma cidade/região por dia</b>, alternando as regiões e <b>espalhando as visitas pelos 7 dias</b> (sem encher o começo da semana e deixar sex/sáb/dom vazios), sempre saindo da base padrão e voltando para ela: posto de 3x/semana entra em dias espaçados (ex.: seg/qua/sex), posto de 1x entra uma vez, sempre dentro do <b>KM máximo por dia</b>. A prévia mostra a região e o KM de cada dia, com alerta se passar do limite. Confira e salve. Gerar de novo substitui rotas da semana que ainda não têm check-in."],
+    ["📅 Distribuir a semana","Gera <b>segunda a domingo</b> de uma vez, com <b>dias cheios de trabalho</b> — nada de dia com 1 posto desperdiçando viagem: cada dia é um <b>percurso em cadeia de cidades vizinhas</b> enchendo as horas do dia, sempre saindo da base padrão e voltando só no fim. Posto de 3x/semana entra em dias espaçados, posto de 1x entra uma vez; se algum posto devido não couber, o sistema rearranja encaixando pelo menor desvio. A prévia mostra a <b>cadeia de cidades</b> de cada dia, os postos na ordem com o KM entre eles, o total e as <b>horas estimadas</b>. Confira e salve."],
     ["✅ Check-in no posto","Na <b>Rota do dia</b>, toque <b>Check-in</b> ao chegar. O sistema pega seu GPS, calcula a distância até o posto e marca <b>dentro/fora do raio</b>, com hora, observação, foto opcional e sua assinatura. Se o GPS falhar, dá para registrar <b>sem GPS</b> — fica marcado assim no histórico."],
     ["🧭 Maps e Waze","Cada posto tem botões <b>Maps</b> e <b>Waze</b> para navegar até ele, e a rota do dia tem <b>“Rota completa no Google Maps”</b> com todas as paradas na ordem."],
     ["📊 Relatórios","Cobertura da semana (postos visitados ÷ ativos), postos sem visita, KM estimado das rotas e check-ins fora do raio. Exporte as visitas em <b>Excel/CSV</b> e copie o <b>resumo da semana</b> para o WhatsApp."],
